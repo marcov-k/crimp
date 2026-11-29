@@ -5,6 +5,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <type_traits>
+#include <vector>
 
 namespace
 {
@@ -121,15 +122,6 @@ TEST(arena, alignment_same_different_sizes)
 	}
 }
 
-TEST(arena, alignment_one_first)
-{
-	Arena arena{};
-
-	char* charPtr{ arena.Create<char>('a') };
-	
-	CHECK(IsAligned(charPtr, 1));
-}
-
 // Overlap and start
 
 TEST(arena, allocate_mixed_objects)
@@ -175,8 +167,104 @@ TEST(arena, adjacent_arrays_no_overlap)
 	int array1[4]{ 1, 2, 3, 4 };
 	int array2[3]{ 1, 2, 3 };
 
-	std::uintptr_t array1Ptr{ reinterpret_cast<std::uintptr_t>(arena.CopyArray<int>(array1)) };
-	std::uintptr_t array2Ptr{ reinterpret_cast<std::uintptr_t>(arena.CopyArray<int>(array2)) };
+	int* arenaArray1{ arena.CopyArray<int>(array1) };
+	int* arenaArray2{ arena.CopyArray<int>(array2) };
+	std::uintptr_t array1Ptr{ reinterpret_cast<std::uintptr_t>(arenaArray1) };
+	std::uintptr_t array2Ptr{ reinterpret_cast<std::uintptr_t>(arenaArray2) };
 
-	CHECK(array2Ptr >= array1Ptr + sizeof(array1) / sizeof(array1[1]));
+	CHECK(array2Ptr >= array1Ptr + sizeof(array1));
+}
+
+// Growth
+
+TEST(arena, small_objects_1MB)
+{
+	constexpr std::size_t items{ 1024 * 1024 / 8 };
+
+	Arena arena{};
+
+	std::vector<double*> ptrs{};
+	ptrs.reserve(items);
+
+	for (std::size_t i{ 0 }; i < items; ++i)
+	{
+		double* ptr{ arena.Create<double>(static_cast<double>(i)) };
+
+		CHECK(IsAligned(ptr, alignof(double)));
+
+		ptrs.push_back(ptr);
+	}
+
+	std::uintptr_t firstPtr{ reinterpret_cast<std::uintptr_t>(ptrs[0]) };
+	std::uintptr_t lastPtr{ reinterpret_cast<std::uintptr_t>(ptrs.back()) };
+
+	CHECK(lastPtr > firstPtr + items * 8);
+
+	for (std::size_t i{ 0 }; i < items; ++i)
+	{
+		CHECK(*ptrs[i] == static_cast<double>(i));
+	}
+}
+
+TEST(arena, allocation_straddling_block_boundary)
+{
+	constexpr std::size_t firstBlockItems{ static_cast<std::size_t>(64) * 1024 / sizeof(std::uint16_t) - 1 };
+
+	Arena arena{};
+
+	std::vector<std::uint16_t*> firstBlockPtrs{};
+	firstBlockPtrs.reserve(firstBlockItems);
+
+	for (std::size_t i{ 0 }; i < firstBlockItems; ++i)
+	{
+		firstBlockPtrs.push_back(arena.Create<std::uint16_t>(static_cast<std::uint16_t>(i)));
+	}
+
+	constexpr double straddledValue{ 12.5 };
+	double* straddledPtr{ arena.Create<double>(straddledValue) };
+
+	for (std::size_t i{ 0 }; i < firstBlockItems; ++i)
+	{
+		CHECK(*firstBlockPtrs[i] == static_cast<std::uint16_t>(i));
+	}
+
+	CHECK(*straddledPtr == straddledValue);
+	
+	std::uintptr_t firstPtr{ reinterpret_cast<std::uintptr_t>(firstBlockPtrs[0]) };
+	std::uintptr_t straddledUintPtr{ reinterpret_cast<std::uintptr_t>(straddledPtr) };
+
+	CHECK(straddledUintPtr > firstPtr + 64 * 1024);
+	CHECK(IsAligned(straddledPtr, alignof(double)));
+}
+
+TEST(arena, first_allocation_new_block_realigns)
+{
+	constexpr std::size_t items{ static_cast<std::size_t>(64) * 1024 / sizeof(double) };
+
+	Arena arena{};
+
+	for (std::size_t i{ 0 }; i < items; ++i)
+	{
+		[[maybe_unused]] double* discard{ arena.Create<double>(static_cast<double>(i)) };
+	}
+
+	double* newBlockPtr{ arena.Create<double>(12.5) };
+	
+	CHECK(IsAligned(newBlockPtr, alignof(double)));
+}
+
+TEST(arena, first_pointer_same_after_100k_allocations)
+{
+	constexpr double firstValue{ 12.5 };
+
+	Arena arena{};
+
+	double* firstPtr{ arena.Create<double>(firstValue) };
+
+	for (std::size_t i{ 0 }; i < 100'000; ++i)
+	{
+		[[maybe_unused]] double* discard{ arena.Create<double>(static_cast<double>(i)) };
+	}
+
+	CHECK(*firstPtr == firstValue);
 }
