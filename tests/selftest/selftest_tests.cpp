@@ -71,7 +71,7 @@ TEST(selftest, hang_busy)
 
 	while (flag)
 	{
-		[[maybe_unused]] int x{ 1 };
+		[[maybe_unused]] volatile int x{ 1 };
 	}
 }
 

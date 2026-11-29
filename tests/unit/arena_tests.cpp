@@ -173,6 +173,16 @@ TEST(arena, adjacent_arrays_no_overlap)
 	std::uintptr_t array2Ptr{ reinterpret_cast<std::uintptr_t>(arenaArray2) };
 
 	CHECK(array2Ptr >= array1Ptr + sizeof(array1));
+
+	for (std::size_t i{ 0 }; i < sizeof(array1) / sizeof(array1[0]); ++i)
+	{
+		CHECK(arenaArray1[i] == array1[i]);
+	}
+
+	for (std::size_t i{ 0 }; i < sizeof(array2) / sizeof(array2[0]); ++i)
+	{
+		CHECK(arenaArray2[i] == array2[i]);
+	}
 }
 
 // Growth
@@ -245,7 +255,7 @@ TEST(arena, first_allocation_new_block_realigns)
 
 	for (std::size_t i{ 0 }; i < items; ++i)
 	{
-		[[maybe_unused]] double* discard{ arena.Create<double>(static_cast<double>(i)) };
+		[[maybe_unused]] volatile double* discard{ arena.Create<double>(static_cast<double>(i)) };
 	}
 
 	double* newBlockPtr{ arena.Create<double>(12.5) };
@@ -259,12 +269,95 @@ TEST(arena, first_pointer_same_after_100k_allocations)
 
 	Arena arena{};
 
-	double* firstPtr{ arena.Create<double>(firstValue) };
+	volatile double* firstPtr{ arena.Create<double>(firstValue) };
 
 	for (std::size_t i{ 0 }; i < 100'000; ++i)
 	{
-		[[maybe_unused]] double* discard{ arena.Create<double>(static_cast<double>(i)) };
+		[[maybe_unused]] volatile double* discard{ arena.Create<double>(static_cast<double>(i)) };
 	}
 
 	CHECK(*firstPtr == firstValue);
+}
+
+// Edges
+
+TEST(arena, allocation_larger_than_block)
+{
+	constexpr std::size_t items{ static_cast<std::size_t>(65) * 1024 / sizeof(double) };
+
+	Arena arena{};
+
+	struct LargeStruct
+	{
+		double data[items];
+	};
+	static_assert(sizeof(LargeStruct) > 64 * 1024);
+	static_assert(std::is_trivially_destructible_v<LargeStruct>);
+
+	volatile LargeStruct* structPtr{ arena.Create<LargeStruct>() };
+
+	for (std::size_t i{ 0 }; i < items; ++i)
+	{
+		structPtr->data[i] = static_cast<double>(i);
+	}
+}
+
+TEST(arena, allocation_one_smaller_than_block)
+{
+	Arena arena{};
+
+	struct LargeStruct
+	{
+		char data[64 * 1024 - 1];
+	};
+	static_assert(sizeof(LargeStruct) == 64 * 1024 - 1);
+	static_assert(std::is_trivially_destructible_v<LargeStruct>);
+
+	[[maybe_unused]] volatile LargeStruct* discard{ arena.Create<LargeStruct>() };
+
+	constexpr double value{ 12.5 };
+	double* ptr{ arena.Create<double>(value) };
+
+	CHECK(*ptr == value);
+	CHECK(IsAligned(ptr, alignof(double)));
+}
+
+TEST(arena, allocation_same_size_as_block)
+{
+	Arena arena{};
+
+	struct LargeStruct
+	{
+		char data[64 * 1024];
+	};
+	static_assert(sizeof(LargeStruct) == 64 * 1024);
+	static_assert(std::is_trivially_destructible_v<LargeStruct>);
+
+	[[maybe_unused]] volatile LargeStruct* discard{ arena.Create<LargeStruct>() };
+
+	constexpr double value{ 10.2 };
+	double* ptr{ arena.Create<double>(value) };
+
+	CHECK(*ptr == value);
+	CHECK(IsAligned(ptr, alignof(double)));
+}
+
+TEST(arena, allocation_one_larger_than_block)
+{
+	Arena arena{};
+
+	struct LargeStruct
+	{
+		char data[64 * 1024 + 1];
+	};
+	static_assert(sizeof(LargeStruct) == 64 * 1024 + 1);
+	static_assert(std::is_trivially_destructible_v<LargeStruct>);
+
+	[[maybe_unused]] volatile LargeStruct* discard{ arena.Create<LargeStruct>() };
+
+	constexpr double value{ 9.4 };
+	double* ptr{ arena.Create<double>(value) };
+
+	CHECK(*ptr == value);
+	CHECK(IsAligned(ptr, alignof(double)));
 }
