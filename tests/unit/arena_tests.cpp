@@ -451,7 +451,8 @@ TEST(arena, copy_array_roundtrips_structs)
 
 	for (std::size_t i{ 0 }; i < vec.size(); ++i)
 	{
-		CHECK(array[i].value1 == vec[i].value1 && array[i].value2 == vec[i].value2);
+		CHECK(array[i].value1 == vec[i].value1);
+		CHECK(array[i].value2 == vec[i].value2);
 	}
 }
 
@@ -479,7 +480,8 @@ TEST(arena, copy_array_changing_source)
 
 	for (std::size_t i{ 0 }; i < original.size(); ++i)
 	{
-		CHECK(arenaArray[i].value1 == original[i].value1 && arenaArray[i].value2 == original[i].value2);
+		CHECK(arenaArray[i].value1 == original[i].value1);
+		CHECK(arenaArray[i].value2 == original[i].value2);
 	}
 }
 
@@ -495,4 +497,44 @@ TEST(arena, copy_array_text_with_embedded_null)
 	{
 		CHECK(arenaText[i] == text[i]);
 	}
+}
+
+// Construction
+
+TEST(arena, create_default_initializes)
+{
+	constexpr double value1Default{ 5.5 };
+	constexpr int value2Default{ 15 };
+
+	Arena arena{};
+
+	struct TestStruct
+	{
+		double value1{ value1Default };
+		int value2{ value2Default };
+	};
+
+	TestStruct* arenaPtr{ arena.Create<TestStruct>() };
+
+	CHECK(arenaPtr->value1 == value1Default);
+	CHECK(arenaPtr->value2 == value2Default);
+}
+
+TEST(arena, create_fills_aggregate_in_order)
+{
+	constexpr double value1Assign{ 4.5 };
+	constexpr double value2Assign{ 10.7 };
+
+	Arena arena{};
+
+	struct TestStruct
+	{
+		double value1{ 0.0 };
+		double value2{ 0.0 };
+	};
+
+	TestStruct* arenaPtr{ arena.Create<TestStruct>(value1Assign, value2Assign) };
+
+	CHECK(arenaPtr->value1 == value1Assign);
+	CHECK(arenaPtr->value2 == value2Assign);
 }

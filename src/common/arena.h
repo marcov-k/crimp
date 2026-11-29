@@ -21,21 +21,17 @@ public:
 	Arena(Arena&&) = delete;
 	Arena& operator=(Arena&&) = delete;
 
-	template<typename T, typename... Args>
+	template<typename T, typename... Args> requires std::is_trivially_destructible_v<T>
 	[[nodiscard]] T* Create(Args&&... args)
 	{
-		static_assert(std::is_trivially_destructible_v<T>, "arena types must be trivially destructible");
-
 		void* mem{ Alloc(sizeof(T), alignof(T)) };
 
-		return ::new (mem) T{ std::forward<Args>(args)... };
+		return ::new (mem) T(std::forward<Args>(args)...);
 	}
 
-	template<typename T>
+	template<typename T> requires std::is_trivially_destructible_v<T>
 	[[nodiscard]] T* CreateArray(std::size_t count)
 	{
-		static_assert(std::is_trivially_destructible_v<T>, "arena types must be trivially destructible");
-
 		if (count == 0) return nullptr;
 		assert(count < SIZE_MAX / sizeof(T));
 
@@ -46,11 +42,9 @@ public:
 		return ptr;
 	}
 
-	template<typename T>
+	template<typename T> requires std::is_trivially_destructible_v<T>
 	[[nodiscard]] T* CopyArray(std::span<const T> data)
 	{
-		static_assert(std::is_trivially_destructible_v<T>, "arena types must be trivially destructible");
-
 		if (data.empty()) return nullptr;
 		assert(data.size() < SIZE_MAX / sizeof(T));
 
