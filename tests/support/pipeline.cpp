@@ -11,6 +11,7 @@
 #include "parser/parser.h"
 
 #include <string>
+#include <string_view>
 #include <vector>
 
 Pipeline::Pipeline(const std::string& sourceText, const std::string& displayName)
@@ -57,7 +58,7 @@ bool Pipeline::CanCheck() const
 	return !_diag.HasErrors();
 }
 
-const std::string& Pipeline::IL()
+std::string_view Pipeline::IL()
 {
 	if (!_il.has_value())
 	{

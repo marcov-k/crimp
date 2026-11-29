@@ -25,7 +25,7 @@ public:
 	const AstProgram* Program();
 	const AstProgram* Check();
 	bool CanCheck() const;
-	const std::string& IL();
+	std::string_view IL();
 	bool CanEmit() const;
 
 	// Corresponding generator method must be called first

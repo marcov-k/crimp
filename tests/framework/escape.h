@@ -3,7 +3,7 @@
 #include <string>
 #include <string_view>
 
-inline std::string EscapeString(std::string_view s)
+inline std::string EscapeStringTests(std::string_view s)
 {
 	static constexpr char hex[] = "0123456789abcdef";
 

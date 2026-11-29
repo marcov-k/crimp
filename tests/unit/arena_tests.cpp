@@ -1,7 +1,13 @@
 #include "../framework/test.h"
 
+#include "ast/ast.h"
+#include "checker/symbols.h"
+#include "checker/types.h"
 #include "common/arena.h"
+#include "common/span.h"
+#include "lexer/tokens.h"
 
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <span>
@@ -255,30 +261,32 @@ TEST(arena, first_allocation_new_block_realigns)
 
 	Arena arena{};
 
+	std::uintptr_t firstBlockEndPtr{ 0 };
 	for (std::size_t i{ 0 }; i < items; ++i)
 	{
-		[[maybe_unused]] volatile double* discard{ arena.Create<double>(static_cast<double>(i)) };
+		double* ptr{ arena.Create<double>(static_cast<double>(i)) };
+		if (i + 1 == items) firstBlockEndPtr = reinterpret_cast<std::uintptr_t>(ptr);
 	}
 
 	double* newBlockPtr{ arena.Create<double>(12.5) };
 	
 	CHECK(IsAligned(newBlockPtr, alignof(double)));
+	CHECK(reinterpret_cast<std::uintptr_t>(newBlockPtr) > firstBlockEndPtr + sizeof(double));
 }
 
 TEST(arena, first_pointer_same_after_100k_allocations)
 {
-	constexpr double firstValue{ 12.5 };
-
 	Arena arena{};
 
-	volatile double* firstPtr{ arena.Create<double>(firstValue) };
+	volatile double* firstPtr{ arena.Create<double>(12.5) };
+	std::uintptr_t firstPtrAddress{ reinterpret_cast<std::uintptr_t>(firstPtr) };
 
 	for (std::size_t i{ 0 }; i < 100'000; ++i)
 	{
 		[[maybe_unused]] volatile double* discard{ arena.Create<double>(static_cast<double>(i)) };
 	}
 
-	CHECK(*firstPtr == firstValue);
+	CHECK(reinterpret_cast<std::uintptr_t>(firstPtr) == firstPtrAddress);
 }
 
 // Edges
@@ -296,72 +304,145 @@ TEST(arena, allocation_larger_than_block)
 	static_assert(sizeof(LargeStruct) > 64 * 1024);
 	static_assert(std::is_trivially_destructible_v<LargeStruct>);
 
-	volatile LargeStruct* structPtr{ arena.Create<LargeStruct>() };
+	LargeStruct* structPtr{ arena.Create<LargeStruct>() };
 
 	for (std::size_t i{ 0 }; i < items; ++i)
 	{
 		structPtr->data[i] = static_cast<double>(i);
 	}
+
+	CHECK(IsAligned(structPtr, alignof(LargeStruct)));
+
+	for (std::size_t i{ 0 }; i < items; ++i)
+	{
+		CHECK(structPtr->data[i] == static_cast<double>(i));
+	}
 }
 
 TEST(arena, allocation_one_smaller_than_block)
 {
+	constexpr std::size_t items{ 64 * 1024 - 1 };
+
 	Arena arena{};
 
 	struct LargeStruct
 	{
-		char data[64 * 1024 - 1];
+		char data[items];
 	};
-	static_assert(sizeof(LargeStruct) == 64 * 1024 - 1);
+	static_assert(sizeof(LargeStruct) == items);
 	static_assert(std::is_trivially_destructible_v<LargeStruct>);
 
-	[[maybe_unused]] volatile LargeStruct* discard{ arena.Create<LargeStruct>() };
+	LargeStruct* structPtr{ arena.Create<LargeStruct>() };
+	for (std::size_t i{ 0 }; i < items; ++i)
+	{
+		structPtr->data[i] = static_cast<char>(i);
+	}
 
 	constexpr double value{ 12.5 };
 	double* ptr{ arena.Create<double>(value) };
 
 	CHECK(*ptr == value);
 	CHECK(IsAligned(ptr, alignof(double)));
+
+	for (std::size_t i{ 0 }; i < items; ++i)
+	{
+		CHECK(structPtr->data[i] == static_cast<char>(i));
+	}
 }
 
 TEST(arena, allocation_same_size_as_block)
 {
+	constexpr std::size_t items{ 64 * 1024 };
+
 	Arena arena{};
 
 	struct LargeStruct
 	{
-		char data[64 * 1024];
+		char data[items];
 	};
-	static_assert(sizeof(LargeStruct) == 64 * 1024);
+	static_assert(sizeof(LargeStruct) == items);
 	static_assert(std::is_trivially_destructible_v<LargeStruct>);
 
-	[[maybe_unused]] volatile LargeStruct* discard{ arena.Create<LargeStruct>() };
+	LargeStruct* structPtr{ arena.Create<LargeStruct>() };
+	for (std::size_t i{ 0 }; i < items; ++i)
+	{
+		structPtr->data[i] = static_cast<char>(i);
+	}
 
 	constexpr double value{ 10.2 };
 	double* ptr{ arena.Create<double>(value) };
 
 	CHECK(*ptr == value);
 	CHECK(IsAligned(ptr, alignof(double)));
+
+	for (std::size_t i{ 0 }; i < items; ++i)
+	{
+		CHECK(structPtr->data[i] == static_cast<char>(i));
+	}
 }
 
 TEST(arena, allocation_one_larger_than_block)
 {
+	constexpr std::size_t items{ 64 * 1024 + 1 };
+
 	Arena arena{};
 
 	struct LargeStruct
 	{
-		char data[64 * 1024 + 1];
+		char data[items];
 	};
-	static_assert(sizeof(LargeStruct) == 64 * 1024 + 1);
+	static_assert(sizeof(LargeStruct) == items);
 	static_assert(std::is_trivially_destructible_v<LargeStruct>);
 
-	[[maybe_unused]] volatile LargeStruct* discard{ arena.Create<LargeStruct>() };
+	LargeStruct* structPtr{ arena.Create<LargeStruct>() };
+	for (std::size_t i{ 0 }; i < items; ++i)
+	{
+		structPtr->data[i] = static_cast<char>(i);
+	}
 
 	constexpr double value{ 9.4 };
 	double* ptr{ arena.Create<double>(value) };
 
 	CHECK(*ptr == value);
 	CHECK(IsAligned(ptr, alignof(double)));
+
+	for (std::size_t i{ 0 }; i < items; ++i)
+	{
+		CHECK(structPtr->data[i] == static_cast<char>(i));
+	}
+}
+
+TEST(arena, one_size_allocation_then_block_size_allocation)
+{
+	constexpr std::size_t size{ 64 * 1024 };
+	constexpr std::size_t items{ size / sizeof(double) };
+
+	Arena arena{};
+
+	struct LargeStruct
+	{
+		double data[items];
+	};
+	static_assert(sizeof(LargeStruct) == size);
+	static_assert(std::is_trivially_destructible_v<LargeStruct>);
+
+	constexpr char firstValue{ 'a' };
+	char* firstAlloc{ arena.Create<char>(firstValue) };
+
+	LargeStruct* structPtr{ arena.Create<LargeStruct>() };
+	for (std::size_t i{ 0 }; i < items; ++i)
+	{
+		structPtr->data[i] = static_cast<double>(i);
+	}
+
+	CHECK(*firstAlloc == firstValue);
+
+	CHECK(reinterpret_cast<std::uintptr_t>(structPtr) > reinterpret_cast<std::uintptr_t>(firstAlloc) + sizeof(char));
+
+	for (std::size_t i{ 0 }; i < items; ++i)
+	{
+		CHECK(structPtr->data[i] == static_cast<double>(i));
+	}
 }
 
 // Arrays
@@ -379,7 +460,7 @@ TEST(arena, copy_array_empty)
 {
 	Arena arena{};
 
-	double* array{ arena.CopyArray<double>(std::span<double>{}) };
+	double* array{ arena.CopyArray<double>(std::span<const double>{}) };
 
 	CHECK(array == nullptr);
 }
@@ -467,21 +548,21 @@ TEST(arena, copy_array_changing_source)
 	};
 	static_assert(std::is_trivially_destructible_v<TestStruct>);
 
-	std::vector<TestStruct> original{ { 2.5, 3 },{ 1.2, 5 },{ 7.3, 10 } };
-	std::vector<TestStruct> copy{ original };
+	std::vector<TestStruct> reference{ { 2.5, 3 },{ 1.2, 5 },{ 7.3, 10 } };
+	std::vector<TestStruct> source{ reference };
 
-	TestStruct* arenaArray{ arena.CopyArray<TestStruct>(copy) };
+	TestStruct* arenaArray{ arena.CopyArray<TestStruct>(source) };
 
-	for (TestStruct& item : copy)
+	for (TestStruct& item : source)
 	{
 		item.value1 = 0.5;
 		item.value2 = 2;
 	}
 
-	for (std::size_t i{ 0 }; i < original.size(); ++i)
+	for (std::size_t i{ 0 }; i < reference.size(); ++i)
 	{
-		CHECK(arenaArray[i].value1 == original[i].value1);
-		CHECK(arenaArray[i].value2 == original[i].value2);
+		CHECK(arenaArray[i].value1 == reference[i].value1);
+		CHECK(arenaArray[i].value2 == reference[i].value2);
 	}
 }
 
@@ -491,7 +572,7 @@ TEST(arena, copy_array_text_with_embedded_null)
 
 	std::string text("a\0b", 3);
 
-	char* arenaText{ arena.CopyArray<char>(text) };
+	char* arenaText{ arena.CopyArray<char>(std::span<const char>(text.data(), text.size())) };
 
 	for (std::size_t i{ 0 }; i < text.size(); ++i)
 	{
@@ -539,6 +620,50 @@ TEST(arena, create_fills_aggregate_in_order)
 	CHECK(arenaPtr->value2 == value2Assign);
 }
 
+TEST(arena, create_no_default_initializers_zeroes)
+{
+	Arena arena{};
+
+	struct TestStruct
+	{
+		int value1;
+		int value2;
+	};
+
+	TestStruct* arenaPtr{ arena.Create<TestStruct>() };
+
+	CHECK(arenaPtr->value1 == 0);
+	CHECK(arenaPtr->value2 == 0);
+}
+
+TEST(arena, create_4kB_struct)
+{
+	constexpr std::size_t size{ 4 * 1024 };
+	constexpr std::size_t items{ size / sizeof(double) };
+
+	Arena arena{};
+
+	struct LargeStruct
+	{
+		double data[items];
+	};
+	static_assert(sizeof(LargeStruct) == size);
+	static_assert(std::is_trivially_destructible_v<LargeStruct>);
+
+	LargeStruct* structPtr{ arena.Create<LargeStruct>() };
+	for (std::size_t i{ 0 }; i < items; ++i)
+	{
+		structPtr->data[i] = static_cast<double>(i);
+	}
+
+	CHECK(IsAligned(structPtr, alignof(LargeStruct)));
+	
+	for (std::size_t i{ 0 }; i < items; ++i)
+	{
+		CHECK(structPtr->data[i] == static_cast<double>(i));
+	}
+}
+
 // Independence
 
 TEST(arena, arena_not_affected_by_other_arena_destruction)
@@ -564,3 +689,39 @@ TEST(arena, arena_not_affected_by_other_arena_destruction)
 	CHECK(*value1Ptr == value1);
 	CHECK(*value2Ptr == value2);
 }
+
+// Scale
+
+TEST(arena, one_hundred_thousand_ints_summed_under_time_bound)
+{
+	constexpr auto timeLimit{ std::chrono::duration_cast<std::chrono::steady_clock::duration>(std::chrono::duration<double>{0.5}) };
+
+	Arena arena{};
+
+	auto start{ std::chrono::steady_clock::now() };
+	std::size_t* sum{ arena.Create<std::size_t>(0) };
+	for (std::size_t i{ 0 }; i < 99'999; ++i)
+	{
+		sum = arena.Create<std::size_t>(*sum + i);
+	}
+	auto time{ std::chrono::steady_clock::now() - start };
+
+	CHECK(time < timeLimit);
+}
+
+// Compile-time
+
+static_assert(std::is_trivially_destructible_v<AstProgram>);
+static_assert(std::is_trivially_destructible_v<AstExpr>);
+static_assert(std::is_trivially_destructible_v<AstStmt>);
+static_assert(std::is_trivially_destructible_v<AstDecl>);
+
+static_assert(std::is_trivially_destructible_v<Symbol>);
+static_assert(std::is_trivially_destructible_v<Type>);
+static_assert(std::is_trivially_destructible_v<Span>);
+static_assert(std::is_trivially_destructible_v<Token>);
+
+static_assert(!std::is_copy_assignable_v<Arena>);
+static_assert(!std::is_copy_constructible_v<Arena>);
+static_assert(!std::is_move_assignable_v<Arena>);
+static_assert(!std::is_move_constructible_v<Arena>);

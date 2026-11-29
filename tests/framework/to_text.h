@@ -22,7 +22,7 @@ std::string ToText(T value)
 
 inline std::string ToText(std::string_view value)
 {
-	return std::format("\"{}\"", EscapeString(value));
+	return std::format("\"{}\"", EscapeStringTests(value));
 }
 
 template<typename T> requires std::is_enum_v<T>
