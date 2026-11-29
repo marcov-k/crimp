@@ -15,6 +15,8 @@ namespace
 	}
 }
 
+// Alignment
+
 TEST(arena, alignment_char_then_double)
 {
 	Arena arena{};
@@ -126,4 +128,55 @@ TEST(arena, alignment_one_first)
 	char* charPtr{ arena.Create<char>('a') };
 	
 	CHECK(IsAligned(charPtr, 1));
+}
+
+// Overlap and start
+
+TEST(arena, allocate_mixed_objects)
+{
+	Arena arena{};
+
+	struct IntPair
+	{
+		int value1{};
+		int value2{};
+	};
+
+	int object1{ 4 };
+	double object2{ 2.5 };
+	IntPair object3{ 7, 2 };
+	std::size_t object4{ 100 };
+
+	int* object1Ptr{ arena.Create<int>(object1) };
+	double* object2Ptr{ arena.Create<double>(object2) };
+	IntPair* object3Ptr{ arena.Create<IntPair>(object3) };
+	std::size_t* object4Ptr{ arena.Create<std::size_t>(object4) };
+
+	CHECK(*object1Ptr == object1);
+	CHECK(*object2Ptr == object2);
+	CHECK(object3Ptr->value1 == object3.value1 && object3Ptr->value2 == object3.value2);
+	CHECK(*object4Ptr == object4);
+}
+
+TEST(arena, consecutive_allocations_no_overlap)
+{
+	Arena arena{};
+
+	std::uintptr_t alloc1Ptr{ reinterpret_cast<std::uintptr_t>(arena.Create<double>(2.5)) };
+	std::uintptr_t alloc2Ptr{ reinterpret_cast<std::uintptr_t>(arena.Create<double>(7.2)) };
+
+	CHECK(alloc2Ptr >= alloc1Ptr + sizeof(double));
+}
+
+TEST(arena, adjacent_arrays_no_overlap)
+{
+	Arena arena{};
+
+	int array1[4]{ 1, 2, 3, 4 };
+	int array2[3]{ 1, 2, 3 };
+
+	std::uintptr_t array1Ptr{ reinterpret_cast<std::uintptr_t>(arena.CopyArray<int>(array1)) };
+	std::uintptr_t array2Ptr{ reinterpret_cast<std::uintptr_t>(arena.CopyArray<int>(array2)) };
+
+	CHECK(array2Ptr >= array1Ptr + sizeof(array1) / sizeof(array1[1]));
 }
