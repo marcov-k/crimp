@@ -4,6 +4,8 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <span>
+#include <string>
 #include <type_traits>
 #include <vector>
 
@@ -360,4 +362,137 @@ TEST(arena, allocation_one_larger_than_block)
 
 	CHECK(*ptr == value);
 	CHECK(IsAligned(ptr, alignof(double)));
+}
+
+// Arrays
+
+TEST(arena, create_array_empty)
+{
+	Arena arena{};
+
+	double* array{ arena.CreateArray<double>(0) };
+
+	CHECK(array == nullptr);
+}
+
+TEST(arena, copy_array_empty)
+{
+	Arena arena{};
+
+	double* array{ arena.CopyArray<double>(std::span<double>{}) };
+
+	CHECK(array == nullptr);
+}
+
+TEST(arena, create_array_reads_back_zeroes)
+{
+	constexpr std::size_t items{ 4 };
+
+	Arena arena{};
+
+	int* array{ arena.CreateArray<int>(items) };
+
+	for (std::size_t i{ 0 }; i < items; ++i)
+	{
+		CHECK(array[i] == 0);
+	}
+}
+
+TEST(arena, copy_array_roundtrips_ints)
+{
+	Arena arena{};
+
+	std::vector<int> vec{ 2, 4, 1, 8 };
+
+	int* array{ arena.CopyArray<int>(vec) };
+
+	for (std::size_t i{ 0 }; i < vec.size(); ++i)
+	{
+		CHECK(array[i] == vec[i]);
+	}
+}
+
+TEST(arena, copy_array_roundtrips_pointers)
+{
+	Arena arena{};
+
+	std::vector<int> values{ 4, 8, 1, 2 };
+
+	std::vector<int*> ptrVec{};
+	ptrVec.reserve(values.size());
+	for (std::size_t i{ 0 }; i < values.size(); ++i)
+	{
+		ptrVec.push_back(&values[i]);
+	}
+
+	int** arenaPtrArray{ arena.CopyArray<int*>(ptrVec) };
+
+	for (std::size_t i{ 0 }; i < values.size(); ++i)
+	{
+		CHECK(arenaPtrArray[i] == ptrVec[i]);
+		CHECK(*arenaPtrArray[i] == values[i]);
+	}
+}
+
+TEST(arena, copy_array_roundtrips_structs)
+{
+	Arena arena{};
+
+	struct TestStruct
+	{
+		double value1;
+		int value2;
+	};
+	static_assert(std::is_trivially_destructible_v<TestStruct>);
+
+	std::vector<TestStruct> vec{ { 2.5, 3 }, { 1.2, 5 }, { 7.3, 10 } };
+
+	TestStruct* array{ arena.CopyArray<TestStruct>(vec) };
+
+	for (std::size_t i{ 0 }; i < vec.size(); ++i)
+	{
+		CHECK(array[i].value1 == vec[i].value1 && array[i].value2 == vec[i].value2);
+	}
+}
+
+TEST(arena, copy_array_changing_source)
+{
+	Arena arena{};
+
+	struct TestStruct
+	{
+		double value1;
+		int value2;
+	};
+	static_assert(std::is_trivially_destructible_v<TestStruct>);
+
+	std::vector<TestStruct> original{ { 2.5, 3 },{ 1.2, 5 },{ 7.3, 10 } };
+	std::vector<TestStruct> copy{ original };
+
+	TestStruct* arenaArray{ arena.CopyArray<TestStruct>(copy) };
+
+	for (TestStruct& item : copy)
+	{
+		item.value1 = 0.5;
+		item.value2 = 2;
+	}
+
+	for (std::size_t i{ 0 }; i < original.size(); ++i)
+	{
+		CHECK(arenaArray[i].value1 == original[i].value1 && arenaArray[i].value2 == original[i].value2);
+	}
+}
+
+TEST(arena, copy_array_text_with_embedded_null)
+{
+	Arena arena{};
+
+	std::string text("a\0b", 3);
+
+	char* arenaText{ arena.CopyArray<char>(text) };
+
+	for (std::size_t i{ 0 }; i < text.size(); ++i)
+	{
+		CHECK(arenaText[i] == text[i]);
+	}
 }
