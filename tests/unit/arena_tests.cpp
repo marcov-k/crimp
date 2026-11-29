@@ -1,6 +1,6 @@
 #include "../framework/test.h"
 
-#include "../../src/common/arena.h"
+#include "common/arena.h"
 
 #include <cstddef>
 #include <cstdint>
