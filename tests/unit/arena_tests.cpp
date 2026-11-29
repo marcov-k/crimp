@@ -538,3 +538,29 @@ TEST(arena, create_fills_aggregate_in_order)
 	CHECK(arenaPtr->value1 == value1Assign);
 	CHECK(arenaPtr->value2 == value2Assign);
 }
+
+// Independence
+
+TEST(arena, arena_not_affected_by_other_arena_destruction)
+{
+	constexpr double value1{ 2.5 };
+	constexpr int value2{ 5 };
+
+	Arena arena{};
+
+	double* value1Ptr{ arena.Create<double>(value1) };
+	int* value2Ptr{ arena.Create<int>(value2) };
+
+	{
+		constexpr double arena2Value1{ 10.2 };
+		constexpr int arena2Value2{ 8 };
+
+		Arena arena2{};
+
+		[[maybe_unused]] volatile double* arena2Ptr1{ arena2.Create<double>(arena2Value1) };
+		[[maybe_unused]] volatile int* arena2Ptr2{ arena2.Create<int>(arena2Value2) };
+	}
+
+	CHECK(*value1Ptr == value1);
+	CHECK(*value2Ptr == value2);
+}
