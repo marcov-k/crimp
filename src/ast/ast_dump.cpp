@@ -1,7 +1,6 @@
 #include "ast_dump.h"
 
 #include "ast.h"
-#include "../checker/symbols.h"
 #include "../checker/types.h"
 #include "../common/span.h"
 #include "../common/utils.h"
