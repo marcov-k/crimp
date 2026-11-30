@@ -10,13 +10,14 @@
 #include "lexer/tokens_dump.h"
 #include "parser/parser.h"
 
+#include <cassert>
 #include <string>
 #include <string_view>
 #include <vector>
 
-Pipeline::Pipeline(const std::string& sourceText, const std::string& displayName)
+Pipeline::Pipeline(std::string_view sourceText, std::string_view displayName)
 {
-	_fileId = _source.Add(displayName, sourceText);
+	_fileId = _source.Add(std::string{ displayName }, std::string{ sourceText });
 }
 
 const std::vector<Token>& Pipeline::Tokens()
@@ -31,13 +32,13 @@ const std::vector<Token>& Pipeline::Tokens()
 
 const AstProgram* Pipeline::Program()
 {
-	if (!_program.has_value())
+	if (!_program)
 	{
 		Tokens();
-		_program.emplace(Parse(_fileId, *_tokens, _diag, _arena));
+		_program = Parse(_fileId, *_tokens, _diag, _arena);
 	}
 
-	return *_program;
+	return _program;
 }
 
 const AstProgram* Pipeline::Check()
@@ -46,16 +47,23 @@ const AstProgram* Pipeline::Check()
 	{
 		Program();
 		if (_diag.HasErrors()) return nullptr;
-		Analyze(*_program, _source, _diag, _arena);
+		Analyze(_program, _source, _diag, _arena);
+		if (!_diag.HasErrors()) _checkSucceeded = true;
 		_checked = true;
 	}
 
-	return *_program;
+	return _program;
 }
 
-bool Pipeline::CanCheck() const
+bool Pipeline::CanCheck()
 {
+	Program();
 	return !_diag.HasErrors();
+}
+
+bool Pipeline::CheckSucceeded() const
+{
+	return _checkSucceeded;
 }
 
 std::string_view Pipeline::IL()
@@ -64,30 +72,35 @@ std::string_view Pipeline::IL()
 	{
 		Check();
 		if (_diag.HasErrors()) return {};
-		_il.emplace(EmitIL(_source, *_program));
+		_il.emplace(EmitIL(_source, _program));
 	}
 
 	return *_il;
 }
 
-bool Pipeline::CanEmit() const
+bool Pipeline::CanEmit()
 {
+	Check();
 	return !_diag.HasErrors();
 }
 
-std::string Pipeline::GetTokenDump() const
+std::string Pipeline::GetTokenDump()
 {
+	Tokens();
 	return DumpTokensToString(_source, _fileId, *_tokens);
 }
 
-std::string Pipeline::GetAstDump(bool typed) const
+std::string Pipeline::GetAstDump(bool typed)
 {
-	return DumpAstToString(_source, *_program, typed);
+	Program();
+	return DumpAstToString(_source, _program, typed);
 }
 
-std::string Pipeline::GetSymbolDump() const
+std::string Pipeline::GetSymbolDump()
 {
-	return DumpSymbolsToString(*_program);
+	Check();
+	if (!CheckSucceeded()) return {};
+	return DumpSymbolsToString(_program);
 }
 
 std::string Pipeline::GetAllDiagnostics() const
@@ -95,19 +108,15 @@ std::string Pipeline::GetAllDiagnostics() const
 	return RenderAllDiagnostics(_source, _diag);
 }
 
-std::string Pipeline::GetIL() const
+std::string Pipeline::GetIL()
 {
+	IL();
 	return *_il;
 }
 
 std::size_t Pipeline::GetErrorCount() const
 {
-	std::size_t errors{ 0 };
-	for (const Diagnostic& d : _diag.All())
-	{
-		if (d.severity == Severity::Error) ++errors;
-	}
-	return errors;
+	return _diag.ErrorCount();
 }
 
 std::size_t Pipeline::GetDiagnosticCount() const

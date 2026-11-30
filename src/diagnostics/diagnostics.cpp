@@ -115,6 +115,16 @@ bool Diagnostics::HasErrors() const
 	return _errors > 0;
 }
 
+std::size_t Diagnostics::ErrorCount() const
+{
+	std::size_t errors{ 0 };
+	for (const Diagnostic& diag : _list)
+	{
+		if (diag.severity == Severity::Error) ++errors;
+	}
+	return errors;
+}
+
 bool Diagnostics::LimitReached() const
 {
 	return _errors >= _maxErrors;

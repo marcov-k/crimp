@@ -42,6 +42,8 @@ public:
 
 	bool HasErrors() const;
 
+	std::size_t ErrorCount() const;
+
 	bool LimitReached() const;
 
 	const std::vector<Diagnostic>& All() const;

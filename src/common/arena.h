@@ -21,6 +21,8 @@ public:
 	Arena(Arena&&) = delete;
 	Arena& operator=(Arena&&) = delete;
 
+	static constexpr std::size_t BLOCK{ 64 * 1024 };
+
 	template<typename T, typename... Args> requires std::is_trivially_destructible_v<T>
 	[[nodiscard]] T* Create(Args&&... args)
 	{
@@ -56,8 +58,6 @@ public:
 	}
 
 private:
-	static constexpr std::size_t BLOCK{ 64 * 1024 };
-
 	std::vector<std::unique_ptr<char[]>> _blocks{};
 	char* _cursor{ nullptr };
 	char* _end{ nullptr };

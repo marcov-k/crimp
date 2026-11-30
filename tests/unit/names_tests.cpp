@@ -6,6 +6,7 @@
 #include "diagnostics/source_map.h"
 
 #include <cstddef>
+#include <cstdint>
 #include <string>
 #include <vector>
 
@@ -49,6 +50,23 @@ TEST(names, intern_dangling_key)
 	CHECK_TEXT_EQ(text, names.Text(id));
 }
 
+TEST(names, intern_dangling_key_40)
+{
+	std::string text{};
+	text.append(40, 'a');
+
+	Arena arena{};
+	Names names{ arena };
+
+	NameId id;
+	{
+		std::string textInput{ text };
+		id = names.Intern(textInput);
+	}
+
+	CHECK_TEXT_EQ(text, names.Text(id));
+}
+
 TEST(names, intern_1k_times_returns_same_pointer)
 {
 	Arena arena{};
@@ -57,12 +75,31 @@ TEST(names, intern_1k_times_returns_same_pointer)
 	std::string text{ "abc" };
 	NameId id{ names.Intern(text) };
 
-	const char* originalPtr{ names.Text(id).data() };
+	const std::uintptr_t originalPtr{ reinterpret_cast<std::uintptr_t>(names.Text(id).data()) };
 	for (std::size_t i{ 0 }; i < 1000; ++i)
 	{
 		id = names.Intern(text);
-		CHECK_EQ(originalPtr, names.Text(id).data());
+		CHECK_EQ(originalPtr, reinterpret_cast<std::uintptr_t>(names.Text(id).data()));
 	}
+}
+
+TEST(names, rehash_pointer_remains_valid)
+{
+	constexpr std::size_t iterations{ 5000 };
+
+	Arena arena{};
+	Names names{ arena };
+
+	std::string text{ "hello" };
+	NameId id{ names.Intern(text) };
+
+	const std::uintptr_t originalPtr{ reinterpret_cast<std::uintptr_t>(names.Text(id).data()) };
+	for (std::size_t i{ 0 }; i < iterations; ++i)
+	{
+		names.Intern("n" + std::to_string(i));
+	}
+
+	CHECK_EQ(originalPtr, reinterpret_cast<std::uintptr_t>(names.Text(id).data()));
 }
 
 TEST(names, intern_empty)
@@ -70,9 +107,25 @@ TEST(names, intern_empty)
 	Arena arena{};
 	Names names{ arena };
 
-	NameId id{ names.Intern("") };
+	std::string text{ "" };
+	NameId id{ names.Intern(text) };
 
-	CHECK_TEXT_EQ("", names.Text(id));
+	CHECK_TEXT_EQ(text, names.Text(id));
+}
+
+TEST(names, intern_empty_then_nonempty)
+{
+	Arena arena{};
+	Names names{ arena };
+
+	std::string text1{ "" };
+	std::string text2{ "hello" };
+	NameId id1{ names.Intern(text1) };
+	NameId id2{ names.Intern(text2) };
+
+	CHECK(id1 != id2);
+	CHECK_TEXT_EQ(text1, names.Text(id1));
+	CHECK_TEXT_EQ(text2, names.Text(id2));
 }
 
 TEST(names, intern_embedded_null)
@@ -85,18 +138,21 @@ TEST(names, intern_embedded_null)
 	std::string falseText1{ "a" };
 	std::string falseText2("a\0", 2);
 	std::string falseText3("a\0c", 3);
+	std::string falseText4{ "" };
 
 	NameId referenceId{ names.Intern(referenceText) };
 	
 	NameId falseId1{ names.Intern(falseText1) };
 	NameId falseId2{ names.Intern(falseText2) };
 	NameId falseId3{ names.Intern(falseText3) };
+	NameId falseId4{ names.Intern(falseText4) };
 
 	CHECK_TEXT_EQ(referenceText, names.Text(referenceId));
 	
 	CHECK(referenceId != falseId1);
 	CHECK(referenceId != falseId2);
 	CHECK(referenceId != falseId3);
+	CHECK(referenceId != falseId4);
 }
 
 TEST(names, intern_length_1)
@@ -195,7 +251,7 @@ TEST(names, rehash_recheck_ids)
 
 	for (std::size_t i{ 0 }; i < iterations; ++i)
 	{
-		std::string text{ static_cast<char>(i) };
+		std::string text{ "n" + std::to_string(i) };
 		ids.push_back(names.Intern(text));
 		texts.push_back(text);
 	}
@@ -311,17 +367,14 @@ TEST(names, returned_view_valid_after_names_destroyed)
 
 	std::string text{ "hello world" };
 	std::string_view view;
-	const char* viewPtr{ nullptr };
 
 	{
 		Names names{ arena };
 
 		NameId id{ names.Intern(text) };
 		view = names.Text(id);
-		viewPtr = view.data();
 	}
 
-	CHECK_EQ(view.data(), viewPtr);
 	CHECK_TEXT_EQ(text, view);
 }
 
@@ -337,4 +390,5 @@ TEST(names, two_names_on_one_arena)
 	NameId id2{ names2.Intern(text2) };
 
 	CHECK_EQ(id1, id2);
+	CHECK(names1.Text(id1) != names2.Text(id2));
 }

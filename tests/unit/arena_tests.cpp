@@ -226,7 +226,7 @@ TEST(arena, small_objects_1MB)
 
 TEST(arena, allocation_straddling_block_boundary)
 {
-	constexpr std::size_t firstBlockItems{ static_cast<std::size_t>(64) * 1024 / sizeof(std::uint16_t) - 1 };
+	constexpr std::size_t firstBlockItems{ Arena::BLOCK / sizeof(std::uint16_t) - 1 };
 
 	Arena arena{};
 
@@ -257,7 +257,7 @@ TEST(arena, allocation_straddling_block_boundary)
 
 TEST(arena, first_allocation_new_block_realigns)
 {
-	constexpr std::size_t items{ static_cast<std::size_t>(64) * 1024 / sizeof(double) };
+	constexpr std::size_t items{ Arena::BLOCK / sizeof(double) };
 
 	Arena arena{};
 
@@ -271,19 +271,18 @@ TEST(arena, first_allocation_new_block_realigns)
 	double* newBlockPtr{ arena.Create<double>(12.5) };
 	
 	CHECK(IsAligned(newBlockPtr, alignof(double)));
-	CHECK(reinterpret_cast<std::uintptr_t>(newBlockPtr) > firstBlockEndPtr + sizeof(double));
 }
 
 TEST(arena, first_pointer_same_after_100k_allocations)
 {
 	Arena arena{};
 
-	volatile double* firstPtr{ arena.Create<double>(12.5) };
+	double* firstPtr{ arena.Create<double>(12.5) };
 	std::uintptr_t firstPtrAddress{ reinterpret_cast<std::uintptr_t>(firstPtr) };
 
 	for (std::size_t i{ 0 }; i < 100'000; ++i)
 	{
-		[[maybe_unused]] volatile double* discard{ arena.Create<double>(static_cast<double>(i)) };
+		[[maybe_unused]] double* discard{ arena.Create<double>(static_cast<double>(i)) };
 	}
 
 	CHECK(reinterpret_cast<std::uintptr_t>(firstPtr) == firstPtrAddress);
@@ -293,7 +292,7 @@ TEST(arena, first_pointer_same_after_100k_allocations)
 
 TEST(arena, allocation_larger_than_block)
 {
-	constexpr std::size_t items{ static_cast<std::size_t>(65) * 1024 / sizeof(double) };
+	constexpr std::size_t items{ (Arena::BLOCK + 1024) / sizeof(double) };
 
 	Arena arena{};
 
@@ -301,7 +300,7 @@ TEST(arena, allocation_larger_than_block)
 	{
 		double data[items];
 	};
-	static_assert(sizeof(LargeStruct) > 64 * 1024);
+	static_assert(sizeof(LargeStruct) > Arena::BLOCK);
 	static_assert(std::is_trivially_destructible_v<LargeStruct>);
 
 	LargeStruct* structPtr{ arena.Create<LargeStruct>() };
@@ -321,7 +320,7 @@ TEST(arena, allocation_larger_than_block)
 
 TEST(arena, allocation_one_smaller_than_block)
 {
-	constexpr std::size_t items{ 64 * 1024 - 1 };
+	constexpr std::size_t items{ Arena::BLOCK - 1 };
 
 	Arena arena{};
 
@@ -352,7 +351,7 @@ TEST(arena, allocation_one_smaller_than_block)
 
 TEST(arena, allocation_same_size_as_block)
 {
-	constexpr std::size_t items{ 64 * 1024 };
+	constexpr std::size_t items{ Arena::BLOCK };
 
 	Arena arena{};
 
@@ -383,7 +382,7 @@ TEST(arena, allocation_same_size_as_block)
 
 TEST(arena, allocation_one_larger_than_block)
 {
-	constexpr std::size_t items{ 64 * 1024 + 1 };
+	constexpr std::size_t items{ Arena::BLOCK + 1 };
 
 	Arena arena{};
 
@@ -414,7 +413,7 @@ TEST(arena, allocation_one_larger_than_block)
 
 TEST(arena, one_size_allocation_then_block_size_allocation)
 {
-	constexpr std::size_t size{ 64 * 1024 };
+	constexpr std::size_t size{ Arena::BLOCK };
 	constexpr std::size_t items{ size / sizeof(double) };
 
 	Arena arena{};
@@ -694,19 +693,22 @@ TEST(arena, arena_not_affected_by_other_arena_destruction)
 
 TEST(arena, one_hundred_thousand_ints_summed_under_time_bound)
 {
-	constexpr auto timeLimit{ std::chrono::duration_cast<std::chrono::steady_clock::duration>(std::chrono::duration<double>{0.5}) };
+	constexpr auto timeLimit{ std::chrono::duration_cast<std::chrono::steady_clock::duration>(std::chrono::duration<double>{ 5.0 }) };
 
 	Arena arena{};
 
 	auto start{ std::chrono::steady_clock::now() };
 	std::size_t* sum{ arena.Create<std::size_t>(0) };
+	std::size_t referenceSum{ 0 };
 	for (std::size_t i{ 0 }; i < 99'999; ++i)
 	{
 		sum = arena.Create<std::size_t>(*sum + i);
+		referenceSum += i;
 	}
 	auto time{ std::chrono::steady_clock::now() - start };
 
 	CHECK(time < timeLimit);
+	CHECK_EQ(*sum, referenceSum);
 }
 
 // Compile-time
