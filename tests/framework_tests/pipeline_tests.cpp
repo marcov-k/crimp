@@ -9,9 +9,15 @@
 
 #include <chrono>
 #include <cstddef>
+#include <cstdint>
 #include <string>
 #include <type_traits>
 #include <vector>
+
+namespace
+{
+	constexpr const char EMPTY_MAIN[]{ "int main()\n{\n\treturn 0;\n}\n" };
+}
 
 // Construction and ownership
 
@@ -155,7 +161,7 @@ TEST(pipeline, source_with_bom)
 
 TEST(pipeline, destroyed_after_full_run) // under ASan
 {
-	std::string source{ "int main()\n{\n\treturn 0;\n}\n" };
+	std::string source{ EMPTY_MAIN };
 
 	{
 		Pipeline pipeline{ source };
@@ -186,10 +192,17 @@ TEST(pipeline, two_pipelines_different_sources)
 
 TEST(pipeline, two_pipelines_same_source)
 {
-	std::string source{ "int main()\n{\n\treturn 0;\n}\n" };
+	std::string source{ EMPTY_MAIN };
 
 	Pipeline pipeline1{ source };
 	Pipeline pipeline2{ source };
+
+	pipeline1.Tokens();
+	pipeline2.Tokens();
+	pipeline1.Program();
+	pipeline2.Program();
+	pipeline1.Check();
+	pipeline2.Check();
 
 	std::string_view il1{ pipeline1.IL() };
 	std::string_view il2{ pipeline2.IL() };
@@ -204,3 +217,180 @@ static_assert(!std::is_copy_assignable_v<Pipeline>);
 static_assert(!std::is_copy_constructible_v<Pipeline>);
 static_assert(!std::is_move_assignable_v<Pipeline>);
 static_assert(!std::is_move_constructible_v<Pipeline>);
+
+// Stage laziness and caching
+
+TEST(pipeline, program_without_earlier_calls)
+{
+	std::string source{ EMPTY_MAIN };
+
+	Pipeline pipeline{ source };
+
+	const AstProgram* program{ pipeline.Program() };
+
+	CHECK(program->body.count > 0);
+}
+
+TEST(pipeline, check_without_earlier_calls)
+{
+	std::string source{ EMPTY_MAIN };
+
+	Pipeline pipeline{ source };
+
+	const AstProgram* program{ pipeline.Check() };
+
+	CHECK(program->body.count > 0);
+}
+
+TEST(pipeline, il_without_earlier_calls)
+{
+	std::string source{ EMPTY_MAIN };
+
+	Pipeline pipeline{ source };
+
+	std::string_view il{ pipeline.IL() };
+
+	CHECK(!il.empty());
+}
+
+TEST(pipeline, token_dump_before_stage_requested)
+{
+	std::string source{ EMPTY_MAIN };
+
+	Pipeline referencePipeline{ source };
+	Pipeline checkPipeline{ source };
+
+	referencePipeline.Tokens();
+
+	std::string referenceDump{ referencePipeline.GetTokenDump() };
+	std::string checkDump{ checkPipeline.GetTokenDump() };
+
+	CHECK_TEXT_EQ(referenceDump, checkDump);
+}
+
+TEST(pipeline, ast_dump_before_stage_requested)
+{
+	std::string source{ EMPTY_MAIN };
+
+	Pipeline referencePipeline{ source };
+	Pipeline checkPipeline{ source };
+
+	referencePipeline.Tokens();
+	referencePipeline.Program();
+
+	std::string referenceDump{ referencePipeline.GetAstDump() };
+	std::string checkDump{ checkPipeline.GetAstDump() };
+
+	CHECK_TEXT_EQ(referenceDump, checkDump);
+}
+
+TEST(pipeline, symbol_dump_before_stage_requested)
+{
+	std::string source{ EMPTY_MAIN };
+
+	Pipeline referencePipeline{ source };
+	Pipeline checkPipeline{ source };
+
+	referencePipeline.Tokens();
+	referencePipeline.Program();
+	referencePipeline.Check();
+
+	std::string referenceDump{ referencePipeline.GetSymbolDump() };
+	std::string checkDump{ checkPipeline.GetSymbolDump() };
+
+	CHECK_TEXT_EQ(referenceDump, checkDump);
+}
+
+TEST(pipeline, get_il_before_stage_requested)
+{
+	std::string source{ EMPTY_MAIN };
+
+	Pipeline referencePipeline{ source };
+	Pipeline checkPipeline{ source };
+
+	referencePipeline.Tokens();
+	referencePipeline.Program();
+	referencePipeline.Check();
+	referencePipeline.IL();
+
+	std::string referenceIl{ referencePipeline.GetIL() };
+	std::string checkIl{ checkPipeline.GetIL() };
+
+	CHECK_TEXT_EQ(referenceIl, checkIl);
+}
+
+TEST(pipeline, tokens_twice_same_address)
+{
+	std::string source{ EMPTY_MAIN };
+
+	Pipeline pipeline{ source };
+
+	std::uintptr_t tokensPtr1{ reinterpret_cast<std::uintptr_t>(&pipeline.Tokens()) };
+	std::uintptr_t tokensPtr2{ reinterpret_cast<std::uintptr_t>(&pipeline.Tokens()) };
+
+	CHECK_EQ(tokensPtr1, tokensPtr2);
+}
+
+TEST(pipeline, program_twice_same_pointer)
+{
+	std::string source{ EMPTY_MAIN };
+
+	Pipeline pipeline{ source };
+
+	pipeline.Tokens();
+
+	std::uintptr_t programPtr1{ reinterpret_cast<std::uintptr_t>(pipeline.Program()) };
+	std::uintptr_t programPtr2{ reinterpret_cast<std::uintptr_t>(pipeline.Program()) };
+
+	CHECK_EQ(programPtr1, programPtr2);
+}
+
+TEST(pipeline, checker_twice_same_diagnostic_count)
+{
+	constexpr std::size_t expectedDiagnostics{ 1 };
+
+	std::string source{ "int add(int a, int b)\n{\n\treturn a + b;\n}\n" }; // no function 'main' -> 1 checker error
+
+	Pipeline pipeline{ source };
+
+	pipeline.Tokens();
+	pipeline.Program();
+	
+	pipeline.Check();
+
+	CHECK_EQ(pipeline.GetDiagnosticCount(), expectedDiagnostics);
+
+	pipeline.Check();
+
+	CHECK_EQ(pipeline.GetDiagnosticCount(), expectedDiagnostics);
+}
+
+TEST(pipeline, il_twice_data_pointer)
+{
+	std::string source{ EMPTY_MAIN };
+
+	Pipeline pipeline{ source };
+
+	pipeline.Tokens();
+	pipeline.Program();
+	pipeline.Check();
+
+	std::uintptr_t ilPtr1{ reinterpret_cast<std::uintptr_t>(pipeline.IL().data()) };
+	std::uintptr_t ilPtr2{ reinterpret_cast<std::uintptr_t>(pipeline.IL().data()) };
+
+	CHECK_EQ(ilPtr1, ilPtr2);
+}
+
+TEST(pipeline, token_dump_twice_same_string)
+{
+	std::string source{ EMPTY_MAIN };
+
+	Pipeline pipeline{ source };
+
+	pipeline.Tokens();
+
+	std::string dump1{ pipeline.GetTokenDump() };
+	std::string dump2{ pipeline.GetTokenDump() };
+
+	CHECK_TEXT_EQ(dump1, dump2);
+}
