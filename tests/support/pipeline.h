@@ -34,7 +34,8 @@ public:
 	std::string GetTokenDump();
 	std::string GetAstDump(bool typed = false);
 	std::string GetSymbolDump();
-	std::string GetAllDiagnostics() const;
+	std::string GetRenderedDiagnostics() const;
+	std::vector<std::string> GetAllDiagnostics() const;
 	std::string GetIL();
 
 	std::size_t GetErrorCount() const;

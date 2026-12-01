@@ -103,9 +103,20 @@ std::string Pipeline::GetSymbolDump()
 	return DumpSymbolsToString(_program);
 }
 
-std::string Pipeline::GetAllDiagnostics() const
+std::string Pipeline::GetRenderedDiagnostics() const
 {
 	return RenderAllDiagnostics(_source, _diag);
+}
+
+std::vector<std::string> Pipeline::GetAllDiagnostics() const
+{
+	std::vector<std::string> diags{};
+	diags.reserve(_diag.All().size());
+	for (const Diagnostic& d : _diag.All())
+	{
+		diags.push_back(Render(_source, d));
+	}
+	return diags;
 }
 
 std::string Pipeline::GetIL()
