@@ -394,3 +394,161 @@ TEST(pipeline, token_dump_twice_same_string)
 
 	CHECK_TEXT_EQ(dump1, dump2);
 }
+
+// Stopping rules
+
+TEST(pipeline, lexer_error)
+{
+	std::string source{ "@" };
+
+	Pipeline pipeline{ source };
+
+	pipeline.Tokens();
+	std::size_t lexerDiagCount{ pipeline.GetDiagnosticCount() };
+
+	pipeline.Program();
+
+	CHECK(!pipeline.CanCheck());
+	pipeline.Check();
+	std::size_t checkerDiagCount{ pipeline.GetDiagnosticCount() };
+
+	CHECK(!pipeline.CanEmit());
+	pipeline.IL();
+	
+	CHECK_EQ(lexerDiagCount, checkerDiagCount);
+}
+
+TEST(pipeline, parser_error)
+{
+	std::string source{ "int main()\n{\n\treturn 0\n}\n" };
+
+	Pipeline pipeline{ source };
+
+	pipeline.Tokens();
+	pipeline.Program();
+	std::size_t parserDiagCount{ pipeline.GetDiagnosticCount() };
+
+	CHECK(!pipeline.CanCheck());
+	pipeline.Check();
+	std::size_t checkerDiagCount{ pipeline.GetDiagnosticCount() };
+
+	CHECK(!pipeline.CanEmit());
+	pipeline.IL();
+
+	CHECK_EQ(parserDiagCount, checkerDiagCount);
+}
+
+TEST(pipeline, checker_error)
+{
+	std::string source{ "int main()\n{\n\treturn i;\n}\n" };
+
+	Pipeline pipeline{ source };
+
+	pipeline.Tokens();
+	const AstProgram* program{ pipeline.Program() };
+	CHECK(program != nullptr);
+
+	CHECK(pipeline.CanCheck());
+	pipeline.Check();
+
+	CHECK(!pipeline.CanEmit());
+	std::string_view il{ pipeline.IL() };
+	CHECK(il.empty());
+}
+
+TEST(pipeline, lexer_error_in_valid_program)
+{
+	std::string source{ "int main()\n{\n\t@;\n\treturn 0;\n}\n" };
+
+	Pipeline pipeline{ source };
+
+	pipeline.Tokens();
+	std::size_t lexerDiagCount{ pipeline.GetDiagnosticCount() };
+	CHECK(lexerDiagCount > 0);
+
+	const AstProgram* program{ pipeline.Program() };
+	CHECK(program != nullptr);
+
+	CHECK(!pipeline.CanCheck());
+	pipeline.Check();
+	std::size_t checkerDiagCount{ pipeline.GetDiagnosticCount() };
+
+	CHECK_EQ(lexerDiagCount, checkerDiagCount);
+
+	CHECK(!pipeline.CanEmit());
+	std::string_view il{ pipeline.IL() };
+	CHECK(il.empty());
+}
+
+TEST(pipeline, can_check_before_stages_run)
+{
+	std::string source{ "@" };
+
+	Pipeline pipeline{ source };
+
+	CHECK(!pipeline.CanCheck());
+}
+
+TEST(pipeline, can_emit_before_stages_run)
+{
+	std::string source{ "@" };
+
+	Pipeline pipeline{ source };
+
+	CHECK(!pipeline.CanEmit());
+}
+
+TEST(pipeline, get_il_when_refused)
+{
+	std::string source{ "@" };
+
+	Pipeline pipeline{ source };
+
+	CHECK(!pipeline.CanEmit());
+	std::string_view il{ pipeline.IL() };
+	CHECK(il.empty());
+}
+
+TEST(pipeline, refused_check_called_twice)
+{
+	std::string source{ "@" };
+
+	Pipeline pipeline{ source };
+
+	pipeline.Check();
+	std::size_t diagCount1{ pipeline.GetDiagnosticCount() };
+
+	pipeline.Check();
+	std::size_t diagCount2{ pipeline.GetDiagnosticCount() };
+
+	CHECK_EQ(diagCount1, diagCount2);
+}
+
+TEST(pipeline, refused_emit_called_twice)
+{
+	std::string source{ "@" };
+
+	Pipeline pipeline{ source };
+
+	pipeline.IL();
+	std::size_t diagCount1{ pipeline.GetDiagnosticCount() };
+
+	pipeline.IL();
+	std::size_t diagCount2{ pipeline.GetDiagnosticCount() };
+
+	CHECK_EQ(diagCount1, diagCount2);
+}
+
+TEST(pipeline, symbol_dump_with_parser_error)
+{
+	std::string source{ "int main()\n{\n\treturn 0\n}\n" };
+
+	Pipeline pipeline{ source };
+
+	pipeline.Tokens();
+	pipeline.Program();
+	pipeline.Check();
+	std::string dump{ pipeline.GetSymbolDump() };
+
+	CHECK(dump.empty());
+}
