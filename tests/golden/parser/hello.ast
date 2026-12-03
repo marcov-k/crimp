@@ -1,0 +1,4 @@
+(function int main ()
+  (block
+    (expr (call print (string "Hello World")))
+    (return (int 0))))
