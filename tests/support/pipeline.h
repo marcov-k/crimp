@@ -11,6 +11,12 @@
 #include <string_view>
 #include <vector>
 
+struct ActualResult
+{
+	std::string text{};
+	bool ran{ false };
+};
+
 class Pipeline
 {
 public:
@@ -31,12 +37,12 @@ public:
 
 	// Corresponding generator method must be called first
 
-	std::string GetTokenDump();
-	std::string GetAstDump(bool typed = false);
-	std::string GetSymbolDump();
+	ActualResult GetTokenDump();
+	ActualResult GetAstDump(bool typed = false);
+	ActualResult GetSymbolDump();
 	std::string GetRenderedDiagnostics() const;
 	std::vector<std::string> GetAllDiagnostics() const;
-	std::string GetIL();
+	ActualResult GetIL();
 
 	std::size_t GetErrorCount() const;
 	std::size_t GetDiagnosticCount() const;

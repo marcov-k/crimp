@@ -84,23 +84,23 @@ bool Pipeline::CanEmit()
 	return !_diag.HasErrors();
 }
 
-std::string Pipeline::GetTokenDump()
+ActualResult Pipeline::GetTokenDump()
 {
 	Tokens();
-	return DumpTokensToString(_source, _fileId, *_tokens);
+	return { DumpTokensToString(_source, _fileId, *_tokens), true };
 }
 
-std::string Pipeline::GetAstDump(bool typed)
+ActualResult Pipeline::GetAstDump(bool typed)
 {
 	Program();
-	return DumpAstToString(_source, _program, typed);
+	return { DumpAstToString(_source, _program, typed), true };
 }
 
-std::string Pipeline::GetSymbolDump()
+ActualResult Pipeline::GetSymbolDump()
 {
 	Check();
-	if (!CheckSucceeded()) return {};
-	return DumpSymbolsToString(_program);
+	if (!CheckSucceeded()) return { "", false };
+	return { DumpSymbolsToString(_program), true };
 }
 
 std::string Pipeline::GetRenderedDiagnostics() const
@@ -119,10 +119,11 @@ std::vector<std::string> Pipeline::GetAllDiagnostics() const
 	return diags;
 }
 
-std::string Pipeline::GetIL()
+ActualResult Pipeline::GetIL()
 {
+	if (!CanEmit()) return { "", false };
 	IL();
-	return *_il;
+	return { *_il, true };
 }
 
 std::size_t Pipeline::GetErrorCount() const
