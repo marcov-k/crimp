@@ -1,0 +1,8 @@
+(function int add ((param int a) (param int b))
+  (block
+    (return (+ (name a) (name b)))))
+(function int main ()
+  (block
+    (var int r (call add (int 2) (int 3)))
+    (expr (call print (string "%d\n") (name r)))
+    (return (int 0))))

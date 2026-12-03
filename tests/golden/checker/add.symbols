@@ -1,0 +1,5 @@
+function add : (int, int) -> int  [crimp.add]
+  param a : int
+  param b : int
+function main : () -> int  [main]
+  local r : int

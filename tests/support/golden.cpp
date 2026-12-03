@@ -168,7 +168,7 @@ namespace
 		std::filesystem::path pathPhase{ phase };
 		std::filesystem::path pathStem{ stem + ".crimp" };
 		std::filesystem::path primaryPath{ options.rootPath / pathPhase / pathStem };
-		std::filesystem::path fallbackPath{ "programs" / pathStem };
+		std::filesystem::path fallbackPath{ options.rootPath / "programs" / pathStem };
 		std::filesystem::path testPath{};
 
 		if (std::filesystem::exists(primaryPath))
@@ -192,7 +192,7 @@ namespace
 		for (const PhaseData& phaseData : PHASES.at(phase))
 		{
 			ActualResult result{ phaseData.func(pipeline) };
-			std::filesystem::path expectedPath{ pathPhase / (stem + phaseData.extension) };
+			std::filesystem::path expectedPath{ options.rootPath / pathPhase / (stem + phaseData.extension) };
 			Compare(options, expectedPath, result);
 		}
 	}
@@ -232,7 +232,7 @@ int RegisterGoldenTests(GoldenOptions& options)
 
 void PrintGoldenUpdateSummary(GoldenOptions& options)
 {
-	std::printf("%s\n", std::format("golden update: {} created, {} updated, {} emptied, {} unchanged",
+	std::printf("%s\n", std::format("\nGolden Update:\n{} created, {} updated, {} emptied, {} unchanged",
 		options.created.size(), options.updated.size(), options.emptied.size(), options.unchangedFiles).c_str());
 
 	if (options.emptied.size() > 0)
@@ -265,5 +265,5 @@ void PrintGoldenUpdateSummary(GoldenOptions& options)
 		}
 	}
 
-	std::printf("review the changes with git diff before committing\n");
+	std::printf("\nreview the changes with git diff before committing\n");
 }
