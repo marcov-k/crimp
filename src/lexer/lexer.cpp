@@ -159,7 +159,7 @@ std::vector<Token> Lex(const SourceMap& sourceMap, FileId sourceId, Diagnostics&
 
 	while (state.pos < state.text.size())
 	{
-		std::size_t startPos{ state.pos };
+		[[maybe_unused]] std::size_t startPos{ state.pos };
 		char c{ state.text[state.pos] };
 
 		if (IsWhitespace(c)) ++state.pos;
