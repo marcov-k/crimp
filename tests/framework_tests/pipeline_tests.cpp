@@ -207,9 +207,9 @@ TEST(pipeline, two_pipelines_same_source)
 	std::string_view il1{ pipeline1.IL() };
 	std::string_view il2{ pipeline2.IL() };
 
-	CHECK_TEXT_EQ(pipeline1.GetTokenDump(), pipeline2.GetTokenDump());
-	CHECK_TEXT_EQ(pipeline1.GetAstDump(), pipeline2.GetAstDump());
-	CHECK_TEXT_EQ(pipeline1.GetSymbolDump(), pipeline2.GetSymbolDump());
+	CHECK_TEXT_EQ(pipeline1.GetTokenDump().text, pipeline2.GetTokenDump().text);
+	CHECK_TEXT_EQ(pipeline1.GetAstDump().text, pipeline2.GetAstDump().text);
+	CHECK_TEXT_EQ(pipeline1.GetSymbolDump().text, pipeline2.GetSymbolDump().text);
 	CHECK_TEXT_EQ(il1, il2);
 }
 
@@ -262,8 +262,8 @@ TEST(pipeline, token_dump_before_stage_requested)
 
 	referencePipeline.Tokens();
 
-	std::string referenceDump{ referencePipeline.GetTokenDump() };
-	std::string checkDump{ checkPipeline.GetTokenDump() };
+	std::string referenceDump{ referencePipeline.GetTokenDump().text };
+	std::string checkDump{ checkPipeline.GetTokenDump().text };
 
 	CHECK_TEXT_EQ(referenceDump, checkDump);
 }
@@ -278,8 +278,8 @@ TEST(pipeline, ast_dump_before_stage_requested)
 	referencePipeline.Tokens();
 	referencePipeline.Program();
 
-	std::string referenceDump{ referencePipeline.GetAstDump() };
-	std::string checkDump{ checkPipeline.GetAstDump() };
+	std::string referenceDump{ referencePipeline.GetAstDump().text };
+	std::string checkDump{ checkPipeline.GetAstDump().text };
 
 	CHECK_TEXT_EQ(referenceDump, checkDump);
 }
@@ -295,8 +295,8 @@ TEST(pipeline, symbol_dump_before_stage_requested)
 	referencePipeline.Program();
 	referencePipeline.Check();
 
-	std::string referenceDump{ referencePipeline.GetSymbolDump() };
-	std::string checkDump{ checkPipeline.GetSymbolDump() };
+	std::string referenceDump{ referencePipeline.GetSymbolDump().text };
+	std::string checkDump{ checkPipeline.GetSymbolDump().text };
 
 	CHECK_TEXT_EQ(referenceDump, checkDump);
 }
@@ -313,8 +313,8 @@ TEST(pipeline, get_il_before_stage_requested)
 	referencePipeline.Check();
 	referencePipeline.IL();
 
-	std::string referenceIl{ referencePipeline.GetIL() };
-	std::string checkIl{ checkPipeline.GetIL() };
+	std::string referenceIl{ referencePipeline.GetIL().text };
+	std::string checkIl{ checkPipeline.GetIL().text };
 
 	CHECK_TEXT_EQ(referenceIl, checkIl);
 }
@@ -389,8 +389,8 @@ TEST(pipeline, token_dump_twice_same_string)
 
 	pipeline.Tokens();
 
-	std::string dump1{ pipeline.GetTokenDump() };
-	std::string dump2{ pipeline.GetTokenDump() };
+	std::string dump1{ pipeline.GetTokenDump().text };
+	std::string dump2{ pipeline.GetTokenDump().text };
 
 	CHECK_TEXT_EQ(dump1, dump2);
 }
@@ -480,13 +480,22 @@ TEST(pipeline, lexer_error_in_valid_program)
 	CHECK(il.empty());
 }
 
-TEST(pipeline, can_check_before_stages_run)
+TEST(pipeline, can_check_before_stages_run_false)
 {
 	std::string source{ "@" };
 
 	Pipeline pipeline{ source };
 
 	CHECK(!pipeline.CanCheck());
+}
+
+TEST(pipeline, can_check_before_stages_run_true)
+{
+	std::string source{ EMPTY_MAIN };
+
+	Pipeline pipeline{ source };
+
+	CHECK(pipeline.CanCheck());
 }
 
 TEST(pipeline, can_emit_before_stages_run)
@@ -548,7 +557,7 @@ TEST(pipeline, symbol_dump_with_parser_error)
 	pipeline.Tokens();
 	pipeline.Program();
 	pipeline.Check();
-	std::string dump{ pipeline.GetSymbolDump() };
+	ActualResult dump{ pipeline.GetSymbolDump() };
 
-	CHECK(dump.empty());
+	CHECK(!dump.ran);
 }
