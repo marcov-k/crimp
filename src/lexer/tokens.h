@@ -36,6 +36,9 @@ enum class TokenKind : std::uint8_t
 	Assign,
 	Plus,
 	Minus,
+	Star,
+	Slash,
+	StarStar,
 
 	OperatorEnd,
 
@@ -77,6 +80,8 @@ inline bool IsDelimiter(TokenKind type)
 }
 
 std::string_view GetSpelling(TokenKind token);
+
+std::string_view GetUnarySpelling(TokenKind token);
 
 TokenKind GetKeywordType(std::string_view spelling);
 

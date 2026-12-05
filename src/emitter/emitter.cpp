@@ -46,7 +46,19 @@ namespace
 		return QBEType::None;
 	}
 
-	OpCode OpFor(TokenKind op)
+	OpCode UnaryOpFor(TokenKind op)
+	{
+		switch (op)
+		{
+		case TokenKind::Minus:
+			return OpCode::Negate;
+		}
+
+		assert(false);
+		return OpCode::Negate;
+	}
+
+	OpCode BinaryOpFor(TokenKind op)
 	{
 		switch (op)
 		{
@@ -80,11 +92,17 @@ namespace
 		return state.writer.Load(ToQBE(expr->type), found->second);
 	}
 
+	std::string GenUnary(EmitterState& state, const AstExpr* expr)
+	{
+		std::string operand{ GenExpr(state, expr->operand) };
+		return state.writer.Unary(UnaryOpFor(expr->op), QBEType::W, operand);
+	}
+
 	std::string GenBinary(EmitterState& state, const AstExpr* expr)
 	{
 		std::string lhs{ GenExpr(state, expr->lhs) };
 		std::string rhs{ GenExpr(state, expr->rhs) };
-		return state.writer.Binary(OpFor(expr->op), QBEType::W, lhs, rhs);
+		return state.writer.Binary(BinaryOpFor(expr->op), QBEType::W, lhs, rhs);
 	}
 
 	std::string GenCall(EmitterState& state, const AstExpr* expr)
@@ -114,6 +132,8 @@ namespace
 			return GenStringLiteral(state, expr);
 		case ExprKind::Name:
 			return GenName(state, expr);
+		case ExprKind::Unary:
+			return GenUnary(state, expr);
 		case ExprKind::Binary:
 			return GenBinary(state, expr);
 		case ExprKind::Call:

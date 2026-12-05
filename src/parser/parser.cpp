@@ -14,6 +14,7 @@
 #include <format>
 #include <string>
 #include <string_view>
+#include <unordered_set>
 #include <utility>
 #include <vector>
 
@@ -21,6 +22,11 @@ namespace
 {
 	constexpr std::size_t MAX_DEPTH{ 300 };
 	constexpr int NO_OP_PREC{ -1 };
+	constexpr int UNARY_PREC{ 25 };
+	const std::unordered_set<TokenKind> RIGHT_ASSOC
+	{
+		TokenKind::StarStar,
+	};
 
 	struct ParserState
 	{
@@ -217,22 +223,29 @@ namespace
 			[[fallthrough]];
 		case TokenKind::Minus:
 			return 10;
+		case TokenKind::Star:
+			[[fallthrough]];
+		case TokenKind::Slash:
+			return 20;
+		case TokenKind::StarStar:
+			return 30;
 		default:
 			return NO_OP_PREC;
 		}
 	}
 
-	AstExpr* ParseTerm(ParserState& state);
+	AstExpr* ParseOperand(ParserState& state);
 
 	AstExpr* ParseBinary(ParserState& state, int minPrec)
 	{
 		std::size_t start{ state.cursor };
 
-		AstExpr* lhs{ ParseTerm(state) };
+		AstExpr* lhs{ ParseOperand(state) };
 		while (PrecedenceOf(Peek(0, state).type) >= minPrec)
 		{
 			TokenKind op{ Advance(state).type };
-			AstExpr* rhs{ ParseBinary(state, PrecedenceOf(op) + 1) };
+			int nextMin{ RIGHT_ASSOC.contains(op) ? PrecedenceOf(op) : PrecedenceOf(op) + 1 };
+			AstExpr* rhs{ ParseBinary(state, nextMin) };
 
 			AstExpr* binary{ MakeExpr(ExprKind::Binary, SpanFrom(start, state), state) };
 			binary->op = op;
@@ -347,6 +360,24 @@ namespace
 			Report(state, span, std::format("expected expression, {}", DescribeToken(type)));
 			return ErrorExpr({ state.fileId, span.begin, span.begin }, state);
 		}
+	}
+
+	AstExpr* ParseOperand(ParserState& state)
+	{
+		if (At(TokenKind::Minus, state))
+		{
+			std::size_t start{ state.cursor };
+			Advance(state);
+			AstExpr* operand{ ParseBinary(state, UNARY_PREC) };
+
+			AstExpr* unary{ MakeExpr(ExprKind::Unary, SpanFrom(start, state), state) };
+			unary->op = TokenKind::Minus;
+			unary->operand = operand;
+
+			return unary;
+		}
+
+		return ParseTerm(state);
 	}
 
 	AstStmt* ParseReturn(ParserState& state)

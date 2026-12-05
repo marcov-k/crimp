@@ -13,6 +13,7 @@ enum class ExprKind : std::uint8_t
 	IntLiteral,
 	StringLiteral,
 	Name,
+	Unary,
 	Binary,
 	Call,
 };
@@ -51,6 +52,7 @@ struct AstExpr
 	Span span{};
 	Span name{};
 	TokenKind op{ TokenKind::Eof };
+	AstExpr* operand{ nullptr }; // unary expressions
 	AstExpr* lhs{ nullptr };
 	AstExpr* rhs{ nullptr };
 	List<AstExpr*> args{};

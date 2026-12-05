@@ -20,6 +20,7 @@ enum class OpCode
 {
 	Add,
 	Subtract,
+	Negate,
 };
 
 struct ILParam
@@ -48,6 +49,7 @@ public: // Expect names without sigils | Return names with sigils
 	std::string Load(QBEType type, std::string_view slot);
 	void Store(QBEType type, std::string_view value, std::string_view slot);
 
+	std::string Unary(OpCode opCode, QBEType type, std::string_view operand);
 	std::string Binary(OpCode opCode, QBEType type, std::string_view lhs, std::string_view rhs);
 	
 	std::string Call(QBEType returnType, std::string_view callee, const std::vector<ILArg>& args, std::size_t fixedArgCount);

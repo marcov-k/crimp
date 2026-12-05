@@ -74,6 +74,16 @@ namespace
 		output.append(")");
 	}
 
+	void DumpUnary(const AstExpr* expr, std::string_view text, std::string& output, bool typed)
+	{
+		output.append("(");
+		output.append(GetUnarySpelling(expr->op));
+		output.append(" ");
+		DumpExpr(expr->operand, text, output, typed);
+		if (typed) AppendType(expr->type, output);
+		output.append(")");
+	}
+
 	void DumpBinary(const AstExpr* expr, std::string_view text, std::string& output, bool typed)
 	{
 		output.append("(");
@@ -120,6 +130,9 @@ namespace
 			break;
 		case ExprKind::Name:
 			DumpName(expr, text, output, typed);
+			break;
+		case ExprKind::Unary:
+			DumpUnary(expr, text, output, typed);
 			break;
 		case ExprKind::Binary:
 			DumpBinary(expr, text, output, typed);

@@ -32,7 +32,8 @@ namespace
 		const Symbol* currentFunc{ nullptr };
 
 		CheckerState(const SourceMap& source, FileId fileId, Diagnostics& diag, Arena& arena) :
-			source(source), fileId(fileId), diag(diag), arena(arena), names(arena) {}
+			source(source), fileId(fileId), diag(diag), arena(arena), names(arena) {
+		}
 	};
 
 	class CurrentFuncGuard
@@ -147,7 +148,7 @@ namespace
 	{
 		if (state.diag.LimitReached()) return;
 
-		Diagnostic diag{ Severity::Error, span, std::string{ message }, { note } };
+		Diagnostic diag{ Severity::Error, span, std::string{ message },{ note } };
 		state.diag.Emit(std::move(diag));
 	}
 
@@ -363,6 +364,21 @@ namespace
 
 	const Type* CheckExpression(CheckerState& state, AstExpr* expr);
 
+	const Type* ValidateUnary(CheckerState& state, AstExpr* expr)
+	{
+		const Type* operandType{ CheckExpression(state, expr->operand) };
+		if (operandType == ErrorType()) return ErrorType();
+
+		if (operandType != IntType())
+		{
+			Report(state, expr->span,
+				std::format("operator '{}' cannot be applied to '{}'", GetUnarySpelling(expr->op), operandType->name));
+			return ErrorType();
+		}
+
+		return IntType();
+	}
+
 	const Type* ValidateBinary(CheckerState& state, AstExpr* expr)
 	{
 		const Type* lhsType{ CheckExpression(state, expr->lhs) };
@@ -458,6 +474,9 @@ namespace
 			break;
 		case ExprKind::Name:
 			type = ValidateName(state, expr);
+			break;
+		case ExprKind::Unary:
+			type = ValidateUnary(state, expr);
 			break;
 		case ExprKind::Binary:
 			type = ValidateBinary(state, expr);

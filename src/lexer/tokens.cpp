@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <string_view>
+#include <unordered_map>
 
 namespace
 {
@@ -35,6 +36,9 @@ namespace
 		"=",
 		"+",
 		"-",
+		"*",
+		"/",
+		"**",
 
 		"", // OperatorEnd
 
@@ -81,6 +85,9 @@ namespace
 		"Assign",
 		"Plus",
 		"Minus",
+		"Star",
+		"Slash",
+		"StarStar",
 
 		"OperatorEnd",
 
@@ -96,11 +103,22 @@ namespace
 		"DelimiterEnd",
 	};
 	static_assert(std::size(tokenNames) == static_cast<std::size_t>(TokenKind::DelimiterEnd) + 1);
+
+	const std::unordered_map<TokenKind, std::string_view> unarySpellings
+	{
+		{ TokenKind::Minus, "neg" }
+	};
 }
 
 std::string_view GetSpelling(TokenKind token)
 {
 	return spellings[static_cast<std::size_t>(token)];
+}
+
+std::string_view GetUnarySpelling(TokenKind token)
+{
+	auto unary{ unarySpellings.find(token) };
+	return unary != unarySpellings.end() ? unary->second : GetSpelling(token);
 }
 
 TokenKind GetKeywordType(std::string_view spelling)

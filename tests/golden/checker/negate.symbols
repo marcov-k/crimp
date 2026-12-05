@@ -1,0 +1,5 @@
+function negate : (int) -> int  [crimp.negate]
+  param x : int
+function main : () -> int  [main]
+  local r : int
+  local neg : int

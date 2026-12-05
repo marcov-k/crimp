@@ -1,0 +1,10 @@
+(function int negate ((param int x))
+  (block
+    (return (neg (name x)))))
+(function int main ()
+  (block
+    (var int r (call negate (int 5)))
+    (var int neg (neg (int 10)))
+    (expr (call print (string "%d\n") (name r)))
+    (expr (call print (string "%d\n") (name neg)))
+    (return (int 0))))

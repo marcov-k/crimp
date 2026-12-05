@@ -22,7 +22,7 @@ namespace
 			return "l";
 		}
 
-		return "";
+		return {};
 	}
 
 	std::string GetOpCodeSpelling(OpCode op)
@@ -33,9 +33,11 @@ namespace
 			return "add";
 		case OpCode::Subtract:
 			return "sub";
+		case OpCode::Negate:
+			return "neg";
 		}
 
-		return "";
+		return {};
 	}
 
 	std::string GetAlignmentSpelling(std::size_t alignment)
@@ -47,7 +49,7 @@ namespace
 		case 8:
 			return "alloc8";
 		default:
-			return "";
+			return {};
 		}
 	}
 
@@ -159,6 +161,17 @@ void ILWriter::Store(QBEType type, std::string_view value, std::string_view slot
 	assert(type != QBEType::None);
 
 	Emit(std::format("store{} {}, {}", GetTypeSpelling(type), value, slot));
+}
+
+std::string ILWriter::Unary(OpCode opCode, QBEType type, std::string_view operand)
+{
+	assert(type != QBEType::None);
+
+	std::string temp{ NewTemp() };
+
+	Emit(std::format("{} ={} {} {}", temp, GetTypeSpelling(type), GetOpCodeSpelling(opCode), operand));
+
+	return temp;
 }
 
 std::string ILWriter::Binary(OpCode opCode, QBEType type, std::string_view lhs, std::string_view rhs)

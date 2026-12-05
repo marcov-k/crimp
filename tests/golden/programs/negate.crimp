@@ -1,0 +1,13 @@
+int negate(int x)
+{
+	return -x;
+}
+
+int main()
+{
+	int r = negate(5);
+	int neg = -10;
+	print("%d\n", r);
+	print("%d\n", neg);
+	return 0;
+}
