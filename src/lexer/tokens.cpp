@@ -38,7 +38,6 @@ namespace
 		"-",
 		"*",
 		"/",
-		"**",
 
 		"", // OperatorEnd
 
@@ -87,7 +86,6 @@ namespace
 		"Minus",
 		"Star",
 		"Slash",
-		"StarStar",
 
 		"OperatorEnd",
 

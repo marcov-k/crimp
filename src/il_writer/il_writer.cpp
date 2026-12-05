@@ -33,6 +33,10 @@ namespace
 			return "add";
 		case OpCode::Subtract:
 			return "sub";
+		case OpCode::Multiply:
+			return "mul";
+		case OpCode::Divide:
+			return "div";
 		case OpCode::Negate:
 			return "neg";
 		}

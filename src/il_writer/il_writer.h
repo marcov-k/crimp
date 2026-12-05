@@ -20,6 +20,8 @@ enum class OpCode
 {
 	Add,
 	Subtract,
+	Multiply,
+	Divide,
 	Negate,
 };
 

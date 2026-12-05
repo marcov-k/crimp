@@ -145,6 +145,12 @@ namespace
 		case '-':
 			type = TokenKind::Minus;
 			break;
+		case '*':
+			type = TokenKind::Star;
+			break;
+		case '/':
+			type = TokenKind::Slash;
+			break;
 		default:
 			LexErrorCharacter(state);
 			return;

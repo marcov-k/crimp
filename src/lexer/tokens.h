@@ -38,7 +38,6 @@ enum class TokenKind : std::uint8_t
 	Minus,
 	Star,
 	Slash,
-	StarStar,
 
 	OperatorEnd,
 

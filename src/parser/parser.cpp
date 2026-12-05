@@ -23,10 +23,7 @@ namespace
 	constexpr std::size_t MAX_DEPTH{ 300 };
 	constexpr int NO_OP_PREC{ -1 };
 	constexpr int UNARY_PREC{ 25 };
-	const std::unordered_set<TokenKind> RIGHT_ASSOC
-	{
-		TokenKind::StarStar,
-	};
+	const std::unordered_set<TokenKind> RIGHT_ASSOC{};
 
 	struct ParserState
 	{
@@ -227,8 +224,6 @@ namespace
 			[[fallthrough]];
 		case TokenKind::Slash:
 			return 20;
-		case TokenKind::StarStar:
-			return 30;
 		default:
 			return NO_OP_PREC;
 		}
