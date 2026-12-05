@@ -1,0 +1,5 @@
+function subtract : (int, int) -> int  [crimp.subtract]
+  param a : int
+  param b : int
+function main : () -> int  [main]
+  local r : int

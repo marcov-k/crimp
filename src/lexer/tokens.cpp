@@ -34,6 +34,7 @@ namespace
 
 		"=",
 		"+",
+		"-",
 
 		"", // OperatorEnd
 
@@ -79,6 +80,7 @@ namespace
 
 		"Assign",
 		"Plus",
+		"Minus",
 
 		"OperatorEnd",
 

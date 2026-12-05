@@ -31,6 +31,8 @@ namespace
 		{
 		case OpCode::Add:
 			return "add";
+		case OpCode::Subtract:
+			return "sub";
 		}
 
 		return "";

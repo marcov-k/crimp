@@ -214,6 +214,8 @@ namespace
 		switch (type)
 		{
 		case TokenKind::Plus:
+			[[fallthrough]];
+		case TokenKind::Minus:
 			return 10;
 		default:
 			return NO_OP_PREC;

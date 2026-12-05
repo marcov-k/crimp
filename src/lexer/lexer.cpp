@@ -142,6 +142,9 @@ namespace
 		case '+':
 			type = TokenKind::Plus;
 			break;
+		case '-':
+			type = TokenKind::Minus;
+			break;
 		default:
 			LexErrorCharacter(state);
 			return;

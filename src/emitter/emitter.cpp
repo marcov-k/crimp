@@ -52,6 +52,8 @@ namespace
 		{
 		case TokenKind::Plus:
 			return OpCode::Add;
+		case TokenKind::Minus:
+			return OpCode::Subtract;
 		}
 
 		assert(false);

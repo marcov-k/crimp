@@ -19,6 +19,7 @@ enum class QBEType
 enum class OpCode
 {
 	Add,
+	Subtract,
 };
 
 struct ILParam

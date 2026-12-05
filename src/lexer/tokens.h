@@ -35,6 +35,7 @@ enum class TokenKind : std::uint8_t
 
 	Assign,
 	Plus,
+	Minus,
 
 	OperatorEnd,
 
