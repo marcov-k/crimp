@@ -4,14 +4,15 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <deque>
 #include <string>
 #include <string_view>
 #include <vector>
 
 struct LineCol
 {
-	std::size_t line;
-	std::size_t col;
+	std::size_t line; // starting at index 1
+	std::size_t col; // starting at index 1
 };
 
 struct SourceFile
@@ -30,8 +31,8 @@ public:
 
 	LineCol Locate(FileId id, std::size_t offset) const;
 
-	std::string_view LineText(FileId id, std::size_t line) const;
+	std::string_view LineText(FileId id, std::size_t line) const; // starting at index 1
 
 private:
-	std::vector<SourceFile> _files;
+	std::deque<SourceFile> _files;
 };
