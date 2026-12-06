@@ -2,6 +2,8 @@
 
 #include "diagnostics/source_map.h"
 
+#include <algorithm>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <string>
@@ -50,8 +52,34 @@ TEST(source_map, file_ids_and_data)
 	std::uintptr_t file2Ptr{ reinterpret_cast<std::uintptr_t>(file2.text.data()) };
 	std::uintptr_t file3Ptr{ reinterpret_cast<std::uintptr_t>(file3.text.data()) };
 
-	CHECK(file2Ptr >= file1Ptr + file1.text.size());
-	CHECK(file3Ptr >= file2Ptr + file2.text.size());
+	std::size_t diffPtr1Ptr2;
+	std::size_t requiredDiffPtr1Ptr2;
+	if (file2Ptr > file1Ptr)
+	{
+		diffPtr1Ptr2 = file2Ptr - file1Ptr;
+		requiredDiffPtr1Ptr2 = file1.text.size();
+	}
+	else
+	{
+		diffPtr1Ptr2 = file1Ptr - file2Ptr;
+		requiredDiffPtr1Ptr2 = file2.text.size();
+	}
+
+	std::size_t diffPtr2Ptr3;
+	std::size_t requiredDiffPtr2Ptr3;
+	if (file3Ptr > file2Ptr)
+	{
+		diffPtr2Ptr3 = file3Ptr - file2Ptr;
+		requiredDiffPtr2Ptr3 = file2.text.size();
+	}
+	else
+	{
+		diffPtr2Ptr3 = file2Ptr - file3Ptr;
+		requiredDiffPtr2Ptr3 = file3.text.size();
+	}
+
+	CHECK(diffPtr1Ptr2 >= requiredDiffPtr1Ptr2);
+	CHECK(diffPtr2Ptr3 >= requiredDiffPtr2Ptr3);
 }
 
 TEST(source_map, empty_file_preserved)
