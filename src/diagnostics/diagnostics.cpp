@@ -5,6 +5,7 @@
 
 #include <cassert>
 #include <cstddef>
+#include <format>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -14,21 +15,15 @@ namespace
 	std::string ExpandTabs(std::string_view s)
 	{
 		std::string out;
-		std::size_t col{ 0 };
 		for (unsigned char c : s)
 		{
 			if (c == '\t')
 			{
-				do
-				{
-					out.push_back(' ');
-					++col;
-				} while (col % 4 != 0);
+				out.append(4, ' ');
 			}
 			else
 			{
 				out.push_back(static_cast<char>(c));
-				if ((c & 0xC0) != 0x80) ++col;
 			}
 		}
 
@@ -43,12 +38,10 @@ namespace
 			unsigned char c{ static_cast<unsigned char>(line[i]) };
 			if (c == '\t')
 			{
-				do
-				{
-					++col;
-				} while (col % 4 != 0);
+				col += 4;
 			}
 			else if ((c & 0xC0) != 0x80) ++col;
+			if (i + 1 == byteOff && i + 1 < line.size() && line[i] == '\t') col += 3;
 		}
 		return col;
 	}
@@ -69,7 +62,7 @@ namespace
 		const SourceFile& f{ sm.File(span.file) };
 		LineCol lc{ sm.Locate(span.file, span.begin) };
 
-		std::string out{ f.path + ":" + std::to_string(lc.line) + ":" + std::to_string(lc.col) + ": " + lbl + ": " + msg + "\n" };
+		std::string out{ std::format("{}:{}:{}: {}: {}\n", f.path, lc.line, lc.col, lbl, msg) };
 
 		std::string_view line{ sm.LineText(span.file, lc.line) };
 		std::size_t lineBegin{ f.lineStarts[lc.line - 1] };
