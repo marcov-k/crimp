@@ -1,5 +1,6 @@
 #include "golden.h"
 
+#include "file_utils.h"
 #include "golden_paths.h"
 #include "pipeline.h"
 #include "../framework/context.h"
@@ -76,30 +77,6 @@ namespace
 		return std::move(t);
 	}
 
-	std::string ReadStringBytes(const std::filesystem::path& path, bool& existed)
-	{
-		if (!std::filesystem::exists(path))
-		{
-			existed = false;
-			return {};
-		}
-		existed = true;
-
-		std::ifstream file{ path, std::ios::binary | std::ios::ate };
-		if (!file.is_open()) return {};
-
-		std::streamsize size{ file.tellg() };
-		file.seekg(0, std::ios::beg);
-
-		std::vector<char> buffer(size);
-		if (size > 0)
-		{
-			file.read(buffer.data(), size);
-		}
-
-		return { buffer.begin(), buffer.end() };
-	}
-
 	void Update(GoldenOptions& options, const std::filesystem::path& path, std::string_view expected, std::string_view actual)
 	{
 		if (!GetCurrentTest()->failures.empty()) return;
@@ -147,7 +124,7 @@ namespace
 
 		std::string actualText{ NormalizeText(actual.text) };
 		bool existed{};
-		std::string expected{ NormalizeText(ReadStringBytes(expectedPath, existed)) };
+		std::string expected{ NormalizeText(ReadFileString(expectedPath, existed)) };
 		if (options.update)
 		{
 			Update(options, expectedPath, expected, actualText);
@@ -186,7 +163,7 @@ namespace
 		}
 
 		bool ignore{};
-		std::string source{ ReadStringBytes(testPath, ignore) };
+		std::string source{ ReadFileString(testPath, ignore) };
 		Pipeline pipeline{ source, stem + ".crimp" };
 
 		for (const PhaseData& phaseData : PHASES.at(phase))
