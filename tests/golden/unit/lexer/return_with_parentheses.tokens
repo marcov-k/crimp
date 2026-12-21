@@ -1,0 +1,6 @@
+1:1 KwReturn "return"
+1:7 LParen "("
+1:8 Comma ","
+1:10 KwVoid "void"
+1:14 RParen ")"
+1:15 Eof ""

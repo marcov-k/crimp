@@ -1,0 +1,6 @@
+2:1 Identifier "int"
+2:5 Identifier "x"
+2:7 Assign "="
+2:9 IntLiteral "0"
+2:10 Semicolon ";"
+2:11 Eof ""

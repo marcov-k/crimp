@@ -1,0 +1,7 @@
+1:1 Identifier "f"
+1:2 LParen "("
+1:3 StringLiteral "\"a\""
+1:6 Comma ","
+1:7 StringLiteral "\"b\""
+1:10 RParen ")"
+1:11 Eof ""

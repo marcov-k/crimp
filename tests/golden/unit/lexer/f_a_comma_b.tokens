@@ -1,0 +1,7 @@
+1:1 Identifier "f"
+1:2 LParen "("
+1:3 Identifier "a"
+1:4 Comma ","
+1:5 Identifier "b"
+1:6 RParen ")"
+1:7 Eof ""

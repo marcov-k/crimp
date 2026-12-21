@@ -1,0 +1,3 @@
+test.crimp:1:1: error: encountered unknown character
+ 1 | $
+   | ^

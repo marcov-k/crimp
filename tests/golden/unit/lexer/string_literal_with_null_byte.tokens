@@ -1,0 +1,2 @@
+1:1 StringLiteral "\"a\\0b\""
+1:7 Eof ""
