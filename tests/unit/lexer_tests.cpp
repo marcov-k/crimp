@@ -2715,7 +2715,7 @@ TEST(lexer, eof_without_trailing_newline)
 
 TEST(lexer, one_mb_identifier)
 {
-	constexpr auto maxTime{ std::chrono::duration_cast<std::chrono::steady_clock::duration>(std::chrono::duration<double>(0.5)) };
+	constexpr auto maxTime{ std::chrono::duration_cast<std::chrono::steady_clock::duration>(std::chrono::duration<double>(0.2)) };
 
 	std::string source(1024 * 1024, 'a');
 
@@ -2741,7 +2741,7 @@ TEST(lexer, one_mb_identifier)
 
 TEST(lexer, one_hundred_thousand_tokens)
 {
-	constexpr auto maxTime{ std::chrono::duration_cast<std::chrono::steady_clock::duration>(std::chrono::duration<double>(8.0)) };
+	constexpr auto maxTime{ std::chrono::duration_cast<std::chrono::steady_clock::duration>(std::chrono::duration<double>(1.5)) };
 	constexpr std::size_t tokenCount{ 100'000 };
 
 	std::string token{ "int" };
