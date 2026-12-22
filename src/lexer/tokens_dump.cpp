@@ -4,6 +4,7 @@
 #include "../common/utils.h"
 #include "../diagnostics/source_map.h"
 
+#include <cstddef>
 #include <cstdio>
 #include <format>
 #include <string>
@@ -18,7 +19,9 @@ std::string DumpTokensToString(const SourceMap& source, FileId fileId, const std
 	for (const Token& token : tokens)
 	{
 		LineCol lc{ source.Locate(fileId, token.span.begin) };
-		std::string_view lexeme{ text.substr(token.span.begin, token.span.end - token.span.begin) };
+		std::size_t length{ token.span.end - token.span.begin };
+		if (token.span.begin == token.span.end && token.span.begin < text.size()) length = 1;
+		std::string_view lexeme{ text.substr(token.span.begin, length) };
 		output.append(std::format("{}:{} {} \"{}\"\n", lc.line, lc.col, GetTokenName(token.type), EscapeString(lexeme)));
 	}
 
