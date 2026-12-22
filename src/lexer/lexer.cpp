@@ -115,7 +115,7 @@ namespace
 		char c{ state.text[state.pos] };
 
 		TokenKind type{ TokenKind::Error };
-		Span slice{ state.fileId, state.pos, state.pos + 1 };
+		Span slice{ state.fileId, state.pos, state.pos };
 		switch (c)
 		{
 		case ';':
