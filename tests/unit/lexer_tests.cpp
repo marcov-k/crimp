@@ -4,6 +4,7 @@
 #include "../support/golden_paths.h"
 #include "../support/pipeline.h"
 
+#include "common/span.h"
 #include "diagnostics/diagnostics.h"
 #include "diagnostics/source_map.h"
 #include "lexer/tokens.h"
