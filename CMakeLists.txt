@@ -1,7 +1,11 @@
-﻿cmake_minimum_required(VERSION 3.15)
+﻿cmake_minimum_required(VERSION 3.20)
 
 project("crimp" LANGUAGES CXX)
 enable_testing()
+
+set(CMAKE_CXX_STANDARD 23)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
 
 option(CRIMP_BUILD_TESTS "Build Test Suite" OFF)
 option(CRIMP_ASAN "Build with Address Sanitizer" OFF)
