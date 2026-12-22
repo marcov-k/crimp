@@ -4,6 +4,7 @@
 #include "../support/golden_paths.h"
 #include "../support/pipeline.h"
 
+#include "diagnostics/diagnostics.h"
 #include "diagnostics/source_map.h"
 #include "lexer/tokens.h"
 #include "lexer/tokens_dump.h"
@@ -14,7 +15,47 @@
 #include <filesystem>
 #include <format>
 #include <string>
+#include <string_view>
 #include <vector>
+
+#define CHECK_INVARIANTS(source, tokens, diagnostics) \
+	do \
+	{ \
+		std::string_view crimp_src_ = (source); \
+		const std::vector<Token>& crimp_toks_ = (tokens); \
+		const Diagnostics& crimp_diags_ = (diagnostics); \
+		REQUIRE(crimp_toks_.size() >= 1); \
+		std::size_t crimp_diag_count_{ crimp_diags_.All().size() }; \
+		std::size_t crimp_diag_idx_{ 0 }; \
+		std::vector<Span> crimp_spans_{}; \
+		for (const Token& crimp_tok_ : crimp_toks_) \
+		{ \
+			CHECK(crimp_tok_.span.begin <= crimp_tok_.span.end); \
+			CHECK(crimp_tok_.span.begin <= crimp_src_.size()); \
+			CHECK(crimp_tok_.span.end <= crimp_src_.size()); \
+			if (crimp_tok_.type == TokenKind::Error) \
+			{ \
+				REQUIRE(crimp_diag_idx_ < crimp_diag_count_); \
+				const Diagnostic& crimp_diag_{ crimp_diags_.All()[crimp_diag_idx_++] }; \
+				CHECK(crimp_diag_.span.begin <= crimp_diag_.span.end); \
+				CHECK_EQ(crimp_diag_.span.begin, crimp_tok_.span.begin); \
+				CHECK_EQ(crimp_diag_.span.end, crimp_tok_.span.end); \
+			} \
+			for (const Span& crimp_span_ : crimp_spans_) \
+			{ \
+				bool crimp_span_start_overlaps_{ crimp_tok_.span.begin > crimp_span_.begin && crimp_tok_.span.begin < crimp_span_.end }; \
+				bool crimp_span_end_overlaps_{ crimp_tok_.span.end > crimp_span_.begin && crimp_tok_.span.end < crimp_span_.end }; \
+				CHECK(!crimp_span_start_overlaps_); \
+				CHECK(!crimp_span_end_overlaps_); \
+			} \
+			crimp_spans_.push_back(crimp_tok_.span); \
+		} \
+		CHECK_EQ(crimp_diag_idx_, crimp_diag_count_); \
+		const Token& crimp_end_tok_{ crimp_toks_.back() }; \
+		CHECK_EQ(crimp_end_tok_.type, TokenKind::Eof); \
+		CHECK_EQ(crimp_end_tok_.span.begin, crimp_end_tok_.span.end); \
+		CHECK_EQ(crimp_end_tok_.span.begin, crimp_src_.size()); \
+	} while (0)
 
 namespace
 {
@@ -30,6 +71,7 @@ TEST(lexer, empty_source)
 	Pipeline pipeline{ source };
 
 	const std::vector<Token>& tokens{ pipeline.Tokens() };
+	CHECK_INVARIANTS(source, tokens, pipeline.GetDiagnostics());
 
 	CHECK_EQ(pipeline.GetDiagnosticCount(), 0);
 	CHECK_EQ(tokens.size(), 1);
@@ -48,6 +90,7 @@ TEST(lexer, spaces_only_source)
 	Pipeline pipeline{ source };
 
 	const std::vector<Token>& tokens{ pipeline.Tokens() };
+	CHECK_INVARIANTS(source, tokens, pipeline.GetDiagnostics());
 
 	CHECK_EQ(pipeline.GetDiagnosticCount(), 0);
 	CHECK_EQ(tokens.size(), 1);
@@ -66,6 +109,7 @@ TEST(lexer, tabs_only_source)
 	Pipeline pipeline{ source };
 
 	const std::vector<Token>& tokens{ pipeline.Tokens() };
+	CHECK_INVARIANTS(source, tokens, pipeline.GetDiagnostics());
 
 	CHECK_EQ(pipeline.GetDiagnosticCount(), 0);
 	CHECK_EQ(tokens.size(), 1);
@@ -84,6 +128,7 @@ TEST(lexer, newlines_only_source)
 	Pipeline pipeline{ source };
 
 	const std::vector<Token>& tokens{ pipeline.Tokens() };
+	CHECK_INVARIANTS(source, tokens, pipeline.GetDiagnostics());
 
 	CHECK_EQ(pipeline.GetDiagnosticCount(), 0);
 	CHECK_EQ(tokens.size(), 1);
@@ -102,6 +147,7 @@ TEST(lexer, mixed_whitespace_source)
 	Pipeline pipeline{ source };
 
 	const std::vector<Token>& tokens{ pipeline.Tokens() };
+	CHECK_INVARIANTS(source, tokens, pipeline.GetDiagnostics());
 
 	CHECK_EQ(pipeline.GetDiagnosticCount(), 0);
 	CHECK_EQ(tokens.size(), 1);
@@ -120,6 +166,7 @@ TEST(lexer, double_slash_alone)
 	Pipeline pipeline{ source };
 
 	const std::vector<Token>& tokens{ pipeline.Tokens() };
+	CHECK_INVARIANTS(source, tokens, pipeline.GetDiagnostics());
 
 	CHECK_EQ(pipeline.GetDiagnosticCount(), 0);
 	CHECK_EQ(tokens.size(), 1);
@@ -138,6 +185,7 @@ TEST(lexer, double_slash_at_end_of_file_without_newline)
 	Pipeline pipeline{ source };
 
 	const std::vector<Token>& tokens{ pipeline.Tokens() };
+	CHECK_INVARIANTS(source, tokens, pipeline.GetDiagnostics());
 
 	CHECK_EQ(pipeline.GetDiagnosticCount(), 0);
 	CHECK_EQ(tokens.size(), 1);
@@ -157,13 +205,15 @@ TEST(lexer, double_slash_with_code_on_next_line)
 
 	Pipeline pipeline{ source };
 
-	std::string dump{ pipeline.GetTokenDump().text };
+	const std::vector<Token>& tokens{ pipeline.Tokens() };
+	CHECK_INVARIANTS(source, tokens, pipeline.GetDiagnostics());
 
 	CHECK_EQ(pipeline.GetDiagnosticCount(), 0);
 
 	bool existed;
 	std::string expect{ ReadFileString(GOLDEN_PATH / "double_slash_with_code_on_next_line.tokens", existed) };
 	assert(existed);
+	std::string dump{ pipeline.GetTokenDump().text };
 
 	CHECK_TEXT_EQ(expect, dump);
 }
@@ -174,13 +224,15 @@ TEST(lexer, code_followed_by_double_slash_on_same_line)
 
 	Pipeline pipeline{ source };
 
-	std::string dump{ pipeline.GetTokenDump().text };
+	const std::vector<Token>& tokens{ pipeline.Tokens() };
+	CHECK_INVARIANTS(source, tokens, pipeline.GetDiagnostics());
 
 	CHECK_EQ(pipeline.GetDiagnosticCount(), 0);
 
 	bool existed;
 	std::string expect{ ReadFileString(GOLDEN_PATH / "code_followed_by_double_slash_on_same_line.tokens", existed) };
 	assert(existed);
+	std::string dump{ pipeline.GetTokenDump().text };
 
 	CHECK_TEXT_EQ(expect, dump);
 }
@@ -192,6 +244,7 @@ TEST(lexer, triple_slash)
 	Pipeline pipeline{ source };
 
 	const std::vector<Token>& tokens{ pipeline.Tokens() };
+	CHECK_INVARIANTS(source, tokens, pipeline.GetDiagnostics());
 
 	CHECK_EQ(pipeline.GetDiagnosticCount(), 0);
 	CHECK_EQ(tokens.size(), 1);
@@ -210,6 +263,7 @@ TEST(lexer, quadruple_slash)
 	Pipeline pipeline{ source };
 
 	const std::vector<Token>& tokens{ pipeline.Tokens() };
+	CHECK_INVARIANTS(source, tokens, pipeline.GetDiagnostics());
 
 	CHECK_EQ(pipeline.GetDiagnosticCount(), 0);
 	CHECK_EQ(tokens.size(), 1);
@@ -228,6 +282,7 @@ TEST(lexer, two_slashes_with_space_are_two_slashes)
 	Pipeline pipeline{ source };
 
 	const std::vector<Token>& tokens{ pipeline.Tokens() };
+	CHECK_INVARIANTS(source, tokens, pipeline.GetDiagnostics());
 
 	CHECK_EQ(pipeline.GetDiagnosticCount(), 0);
 	CHECK_EQ(tokens.size(), 3);
@@ -247,6 +302,7 @@ TEST(lexer, comment_containing_quotes)
 	Pipeline pipeline{ source };
 
 	const std::vector<Token>& tokens{ pipeline.Tokens() };
+	CHECK_INVARIANTS(source, tokens, pipeline.GetDiagnostics());
 
 	CHECK_EQ(pipeline.GetDiagnosticCount(), 0);
 	CHECK_EQ(tokens.size(), 1);
@@ -265,6 +321,7 @@ TEST(lexer, comment_containing_backslash)
 	Pipeline pipeline{ source };
 
 	const std::vector<Token>& tokens{ pipeline.Tokens() };
+	CHECK_INVARIANTS(source, tokens, pipeline.GetDiagnostics());
 
 	CHECK_EQ(pipeline.GetDiagnosticCount(), 0);
 	CHECK_EQ(tokens.size(), 1);
@@ -283,6 +340,7 @@ TEST(lexer, comment_containing_non_ascii)
 	Pipeline pipeline{ source };
 
 	const std::vector<Token>& tokens{ pipeline.Tokens() };
+	CHECK_INVARIANTS(source, tokens, pipeline.GetDiagnostics());
 
 	CHECK_EQ(pipeline.GetDiagnosticCount(), 0);
 	CHECK_EQ(tokens.size(), 1);
@@ -301,6 +359,7 @@ TEST(lexer, comment_containing_null_byte)
 	Pipeline pipeline{ source };
 
 	const std::vector<Token>& tokens{ pipeline.Tokens() };
+	CHECK_INVARIANTS(source, tokens, pipeline.GetDiagnostics());
 
 	CHECK_EQ(pipeline.GetDiagnosticCount(), 0);
 	CHECK_EQ(tokens.size(), 1);
@@ -319,6 +378,7 @@ TEST(lexer, comment_ending_at_newline)
 	Pipeline pipeline{ source };
 
 	const std::vector<Token>& tokens{ pipeline.Tokens() };
+	CHECK_INVARIANTS(source, tokens, pipeline.GetDiagnostics());
 
 	CHECK_EQ(pipeline.GetDiagnosticCount(), 0);
 	CHECK_EQ(tokens.size(), 1);
@@ -337,6 +397,7 @@ TEST(lexer, comment_ending_at_crlf)
 	Pipeline pipeline{ source };
 
 	const std::vector<Token>& tokens{ pipeline.Tokens() };
+	CHECK_INVARIANTS(source, tokens, pipeline.GetDiagnostics());
 
 	CHECK_EQ(pipeline.GetDiagnosticCount(), 0);
 	CHECK_EQ(tokens.size(), 1);
@@ -355,6 +416,7 @@ TEST(lexer, comment_as_last_line_of_file_without_newline)
 	Pipeline pipeline{ source };
 
 	const std::vector<Token>& tokens{ pipeline.Tokens() };
+	CHECK_INVARIANTS(source, tokens, pipeline.GetDiagnostics());
 
 	CHECK_EQ(pipeline.GetDiagnosticCount(), 0);
 	CHECK_EQ(tokens.size(), 1);
@@ -382,6 +444,7 @@ TEST(lexer, one_hundred_thousand_consecutive_comment_lines)
 	Pipeline pipeline{ source };
 
 	const std::vector<Token>& tokens{ pipeline.Tokens() };
+	CHECK_INVARIANTS(source, tokens, pipeline.GetDiagnostics());
 
 	CHECK_EQ(pipeline.GetDiagnosticCount(), 0);
 	CHECK_EQ(tokens.size(), 1);
@@ -402,6 +465,7 @@ TEST(lexer, identifier_abc)
 	Pipeline pipeline{ source };
 
 	const std::vector<Token>& tokens{ pipeline.Tokens() };
+	CHECK_INVARIANTS(source, tokens, pipeline.GetDiagnostics());
 
 	CHECK_EQ(pipeline.GetDiagnosticCount(), 0);
 	CHECK_EQ(tokens.size(), 2);
@@ -420,6 +484,7 @@ TEST(lexer, identifier_underscore)
 	Pipeline pipeline{ source };
 
 	const std::vector<Token>& tokens{ pipeline.Tokens() };
+	CHECK_INVARIANTS(source, tokens, pipeline.GetDiagnostics());
 
 	CHECK_EQ(pipeline.GetDiagnosticCount(), 0);
 	CHECK_EQ(tokens.size(), 2);
@@ -438,6 +503,7 @@ TEST(lexer, identifier_double_underscore)
 	Pipeline pipeline{ source };
 
 	const std::vector<Token>& tokens{ pipeline.Tokens() };
+	CHECK_INVARIANTS(source, tokens, pipeline.GetDiagnostics());
 
 	CHECK_EQ(pipeline.GetDiagnosticCount(), 0);
 	CHECK_EQ(tokens.size(), 2);
@@ -456,6 +522,7 @@ TEST(lexer, identifier_x1)
 	Pipeline pipeline{ source };
 
 	const std::vector<Token>& tokens{ pipeline.Tokens() };
+	CHECK_INVARIANTS(source, tokens, pipeline.GetDiagnostics());
 
 	CHECK_EQ(pipeline.GetDiagnosticCount(), 0);
 	CHECK_EQ(tokens.size(), 2);
@@ -474,6 +541,7 @@ TEST(lexer, identifier_a1)
 	Pipeline pipeline{ source };
 
 	const std::vector<Token>& tokens{ pipeline.Tokens() };
+	CHECK_INVARIANTS(source, tokens, pipeline.GetDiagnostics());
 
 	CHECK_EQ(pipeline.GetDiagnosticCount(), 0);
 	CHECK_EQ(tokens.size(), 2);
@@ -492,6 +560,7 @@ TEST(lexer, identifier_A)
 	Pipeline pipeline{ source };
 
 	const std::vector<Token>& tokens{ pipeline.Tokens() };
+	CHECK_INVARIANTS(source, tokens, pipeline.GetDiagnostics());
 
 	CHECK_EQ(pipeline.GetDiagnosticCount(), 0);
 	CHECK_EQ(tokens.size(), 2);
@@ -510,6 +579,7 @@ TEST(lexer, identifier_ten_thousand_chars)
 	Pipeline pipeline{ source };
 
 	const std::vector<Token>& tokens{ pipeline.Tokens() };
+	CHECK_INVARIANTS(source, tokens, pipeline.GetDiagnostics());
 
 	CHECK_EQ(pipeline.GetDiagnosticCount(), 0);
 	CHECK_EQ(tokens.size(), 2);
@@ -528,6 +598,7 @@ TEST(lexer, keyword_return)
 	Pipeline pipeline{ source };
 
 	const std::vector<Token>& tokens{ pipeline.Tokens() };
+	CHECK_INVARIANTS(source, tokens, pipeline.GetDiagnostics());
 
 	CHECK_EQ(pipeline.GetDiagnosticCount(), 0);
 	CHECK_EQ(tokens.size(), 2);
@@ -546,6 +617,7 @@ TEST(lexer, keyword_void)
 	Pipeline pipeline{ source };
 
 	const std::vector<Token>& tokens{ pipeline.Tokens() };
+	CHECK_INVARIANTS(source, tokens, pipeline.GetDiagnostics());
 
 	CHECK_EQ(pipeline.GetDiagnosticCount(), 0);
 	CHECK_EQ(tokens.size(), 2);
@@ -564,6 +636,7 @@ TEST(lexer, keyword_LastStatus)
 	Pipeline pipeline{ source };
 
 	const std::vector<Token>& tokens{ pipeline.Tokens() };
+	CHECK_INVARIANTS(source, tokens, pipeline.GetDiagnostics());
 
 	CHECK_EQ(pipeline.GetDiagnosticCount(), 0);
 	CHECK_EQ(tokens.size(), 2);
@@ -582,6 +655,7 @@ TEST(lexer, returned_counted_as_identifier)
 	Pipeline pipeline{ source };
 
 	const std::vector<Token>& tokens{ pipeline.Tokens() };
+	CHECK_INVARIANTS(source, tokens, pipeline.GetDiagnostics());
 
 	CHECK_EQ(pipeline.GetDiagnosticCount(), 0);
 	CHECK_EQ(tokens.size(), 2);
@@ -600,6 +674,7 @@ TEST(lexer, Return_counted_as_identifier)
 	Pipeline pipeline{ source };
 
 	const std::vector<Token>& tokens{ pipeline.Tokens() };
+	CHECK_INVARIANTS(source, tokens, pipeline.GetDiagnostics());
 
 	CHECK_EQ(pipeline.GetDiagnosticCount(), 0);
 	CHECK_EQ(tokens.size(), 2);
@@ -618,6 +693,7 @@ TEST(lexer, RETURN_counted_as_identifier)
 	Pipeline pipeline{ source };
 
 	const std::vector<Token>& tokens{ pipeline.Tokens() };
+	CHECK_INVARIANTS(source, tokens, pipeline.GetDiagnostics());
 
 	CHECK_EQ(pipeline.GetDiagnosticCount(), 0);
 	CHECK_EQ(tokens.size(), 2);
@@ -636,6 +712,7 @@ TEST(lexer, voided_counted_as_identifier)
 	Pipeline pipeline{ source };
 
 	const std::vector<Token>& tokens{ pipeline.Tokens() };
+	CHECK_INVARIANTS(source, tokens, pipeline.GetDiagnostics());
 
 	CHECK_EQ(pipeline.GetDiagnosticCount(), 0);
 	CHECK_EQ(tokens.size(), 2);
@@ -654,6 +731,7 @@ TEST(lexer, voi_counted_as_identifier)
 	Pipeline pipeline{ source };
 
 	const std::vector<Token>& tokens{ pipeline.Tokens() };
+	CHECK_INVARIANTS(source, tokens, pipeline.GetDiagnostics());
 
 	CHECK_EQ(pipeline.GetDiagnosticCount(), 0);
 	CHECK_EQ(tokens.size(), 2);
@@ -672,6 +750,7 @@ TEST(lexer, lastStatus_counted_as_identifier)
 	Pipeline pipeline{ source };
 
 	const std::vector<Token>& tokens{ pipeline.Tokens() };
+	CHECK_INVARIANTS(source, tokens, pipeline.GetDiagnostics());
 
 	CHECK_EQ(pipeline.GetDiagnosticCount(), 0);
 	CHECK_EQ(tokens.size(), 2);
@@ -690,6 +769,7 @@ TEST(lexer, Laststatus_counted_as_identifier)
 	Pipeline pipeline{ source };
 
 	const std::vector<Token>& tokens{ pipeline.Tokens() };
+	CHECK_INVARIANTS(source, tokens, pipeline.GetDiagnostics());
 
 	CHECK_EQ(pipeline.GetDiagnosticCount(), 0);
 	CHECK_EQ(tokens.size(), 2);
@@ -708,6 +788,7 @@ TEST(lexer, return__counted_as_identifier)
 	Pipeline pipeline{ source };
 
 	const std::vector<Token>& tokens{ pipeline.Tokens() };
+	CHECK_INVARIANTS(source, tokens, pipeline.GetDiagnostics());
 
 	CHECK_EQ(pipeline.GetDiagnosticCount(), 0);
 	CHECK_EQ(tokens.size(), 2);
@@ -726,6 +807,7 @@ TEST(lexer, _return_counted_as_identifier)
 	Pipeline pipeline{ source };
 
 	const std::vector<Token>& tokens{ pipeline.Tokens() };
+	CHECK_INVARIANTS(source, tokens, pipeline.GetDiagnostics());
 
 	CHECK_EQ(pipeline.GetDiagnosticCount(), 0);
 	CHECK_EQ(tokens.size(), 2);
@@ -744,6 +826,7 @@ TEST(lexer, return_followed_by_semicolon)
 	Pipeline pipeline{ source };
 
 	const std::vector<Token>& tokens{ pipeline.Tokens() };
+	CHECK_INVARIANTS(source, tokens, pipeline.GetDiagnostics());
 
 	CHECK_EQ(pipeline.GetDiagnosticCount(), 0);
 	CHECK_EQ(tokens.size(), 3);
@@ -764,13 +847,15 @@ TEST(lexer, return_with_parentheses)
 
 	Pipeline pipeline{ source };
 
-	std::string dump{ pipeline.GetTokenDump().text };
+	const std::vector<Token>& tokens{ pipeline.Tokens() };
+	CHECK_INVARIANTS(source, tokens, pipeline.GetDiagnostics());
 
 	CHECK_EQ(pipeline.GetDiagnosticCount(), 0);
 
 	bool existed;
 	std::string expect{ ReadFileString(GOLDEN_PATH / "return_with_parentheses.tokens", existed) };
 	assert(existed);
+	std::string dump{ pipeline.GetTokenDump().text };
 
 	CHECK_TEXT_EQ(expect, dump);
 }
@@ -782,6 +867,7 @@ TEST(lexer, return_inside_comment_is_not_keyword)
 	Pipeline pipeline{ source };
 
 	const std::vector<Token>& tokens{ pipeline.Tokens() };
+	CHECK_INVARIANTS(source, tokens, pipeline.GetDiagnostics());
 
 	CHECK_EQ(pipeline.GetDiagnosticCount(), 0);
 	CHECK_EQ(tokens.size(), 1);
@@ -800,6 +886,7 @@ TEST(lexer, return_inside_string_is_not_keyword)
 	Pipeline pipeline{ source };
 
 	const std::vector<Token>& tokens{ pipeline.Tokens() };
+	CHECK_INVARIANTS(source, tokens, pipeline.GetDiagnostics());
 
 	CHECK_EQ(pipeline.GetDiagnosticCount(), 0);
 	CHECK_EQ(tokens.size(), 2);
@@ -822,6 +909,7 @@ TEST(lexer, integer_literal_0)
 	Pipeline pipeline{ source };
 
 	const std::vector<Token>& tokens{ pipeline.Tokens() };
+	CHECK_INVARIANTS(source, tokens, pipeline.GetDiagnostics());
 
 	CHECK_EQ(pipeline.GetDiagnosticCount(), 0);
 	CHECK_EQ(tokens.size(), 2);
@@ -840,6 +928,7 @@ TEST(lexer, integer_literal_7)
 	Pipeline pipeline{ source };
 
 	const std::vector<Token>& tokens{ pipeline.Tokens() };
+	CHECK_INVARIANTS(source, tokens, pipeline.GetDiagnostics());
 
 	CHECK_EQ(pipeline.GetDiagnosticCount(), 0);
 	CHECK_EQ(tokens.size(), 2);
@@ -858,6 +947,7 @@ TEST(lexer, integer_literal_007)
 	Pipeline pipeline{ source };
 
 	const std::vector<Token>& tokens{ pipeline.Tokens() };
+	CHECK_INVARIANTS(source, tokens, pipeline.GetDiagnostics());
 
 	CHECK_EQ(pipeline.GetDiagnosticCount(), 0);
 	CHECK_EQ(tokens.size(), 2);
@@ -876,6 +966,7 @@ TEST(lexer, integer_literal_0007)
 	Pipeline pipeline{ source };
 
 	const std::vector<Token>& tokens{ pipeline.Tokens() };
+	CHECK_INVARIANTS(source, tokens, pipeline.GetDiagnostics());
 
 	CHECK_EQ(pipeline.GetDiagnosticCount(), 0);
 	CHECK_EQ(tokens.size(), 2);
@@ -894,6 +985,7 @@ TEST(lexer, integer_literal_1234567890)
 	Pipeline pipeline{ source };
 
 	const std::vector<Token>& tokens{ pipeline.Tokens() };
+	CHECK_INVARIANTS(source, tokens, pipeline.GetDiagnostics());
 
 	CHECK_EQ(pipeline.GetDiagnosticCount(), 0);
 	CHECK_EQ(tokens.size(), 2);
@@ -912,6 +1004,7 @@ TEST(lexer, integer_literal_with_twenty_digits)
 	Pipeline pipeline{ source };
 
 	const std::vector<Token>& tokens{ pipeline.Tokens() };
+	CHECK_INVARIANTS(source, tokens, pipeline.GetDiagnostics());
 
 	CHECK_EQ(pipeline.GetDiagnosticCount(), 0);
 	CHECK_EQ(tokens.size(), 2);
@@ -929,7 +1022,8 @@ TEST(lexer, integer_literal_error_12abc)
 
 	Pipeline pipeline{ source };
 
-	pipeline.Tokens();
+	const std::vector<Token>& tokens{ pipeline.Tokens() };
+	CHECK_INVARIANTS(source, tokens, pipeline.GetDiagnostics());
 
 	CHECK_EQ(pipeline.GetDiagnosticCount(), 1);
 
@@ -947,7 +1041,8 @@ TEST(lexer, integer_literal_error_1a)
 
 	Pipeline pipeline{ source };
 
-	pipeline.Tokens();
+	const std::vector<Token>& tokens{ pipeline.Tokens() };
+	CHECK_INVARIANTS(source, tokens, pipeline.GetDiagnostics());
 
 	CHECK_EQ(pipeline.GetDiagnosticCount(), 1);
 
@@ -965,7 +1060,8 @@ TEST(lexer, integer_literal_error_1_000)
 
 	Pipeline pipeline{ source };
 
-	pipeline.Tokens();
+	const std::vector<Token>& tokens{ pipeline.Tokens() };
+	CHECK_INVARIANTS(source, tokens, pipeline.GetDiagnostics());
 
 	CHECK_EQ(pipeline.GetDiagnosticCount(), 1);
 
@@ -983,7 +1079,8 @@ TEST(lexer, integer_literal_error_1__)
 
 	Pipeline pipeline{ source };
 
-	pipeline.Tokens();
+	const std::vector<Token>& tokens{ pipeline.Tokens() };
+	CHECK_INVARIANTS(source, tokens, pipeline.GetDiagnostics());
 
 	CHECK_EQ(pipeline.GetDiagnosticCount(), 1);
 
@@ -1001,7 +1098,8 @@ TEST(lexer, integer_literal_error_0x10)
 
 	Pipeline pipeline{ source };
 
-	pipeline.Tokens();
+	const std::vector<Token>& tokens{ pipeline.Tokens() };
+	CHECK_INVARIANTS(source, tokens, pipeline.GetDiagnostics());
 
 	CHECK_EQ(pipeline.GetDiagnosticCount(), 1);
 
@@ -1019,7 +1117,8 @@ TEST(lexer, integer_literal_error_0b1)
 
 	Pipeline pipeline{ source };
 
-	pipeline.Tokens();
+	const std::vector<Token>& tokens{ pipeline.Tokens() };
+	CHECK_INVARIANTS(source, tokens, pipeline.GetDiagnostics());
 
 	CHECK_EQ(pipeline.GetDiagnosticCount(), 1);
 
@@ -1038,6 +1137,7 @@ TEST(lexer, integer_literal_with_period_in_middle)
 	Pipeline pipeline{ source };
 
 	const std::vector<Token>& tokens{ pipeline.Tokens() };
+	CHECK_INVARIANTS(source, tokens, pipeline.GetDiagnostics());
 
 	CHECK_EQ(pipeline.GetDiagnosticCount(), 1);
 	CHECK_EQ(tokens.size(), 4);
@@ -1066,6 +1166,7 @@ TEST(lexer, one_plus_two_is_three_tokens)
 	Pipeline pipeline{ source };
 
 	const std::vector<Token>& tokens{ pipeline.Tokens() };
+	CHECK_INVARIANTS(source, tokens, pipeline.GetDiagnostics());
 
 	CHECK_EQ(pipeline.GetDiagnosticCount(), 0);
 	CHECK_EQ(tokens.size(), 4); // additional token for end of file
@@ -1088,6 +1189,7 @@ TEST(lexer, one_minus_two_is_three_tokens)
 	Pipeline pipeline{ source };
 
 	const std::vector<Token>& tokens{ pipeline.Tokens() };
+	CHECK_INVARIANTS(source, tokens, pipeline.GetDiagnostics());
 
 	CHECK_EQ(pipeline.GetDiagnosticCount(), 0);
 	CHECK_EQ(tokens.size(), 4); // additional token for end of file
@@ -1110,6 +1212,7 @@ TEST(lexer, one_times_two_is_three_tokens)
 	Pipeline pipeline{ source };
 
 	const std::vector<Token>& tokens{ pipeline.Tokens() };
+	CHECK_INVARIANTS(source, tokens, pipeline.GetDiagnostics());
 
 	CHECK_EQ(pipeline.GetDiagnosticCount(), 0);
 	CHECK_EQ(tokens.size(), 4); // additional token for end of file
@@ -1132,6 +1235,7 @@ TEST(lexer, one_div_two_is_three_tokens)
 	Pipeline pipeline{ source };
 
 	const std::vector<Token>& tokens{ pipeline.Tokens() };
+	CHECK_INVARIANTS(source, tokens, pipeline.GetDiagnostics());
 
 	CHECK_EQ(pipeline.GetDiagnosticCount(), 0);
 	CHECK_EQ(tokens.size(), 4); // additional token for end of file
@@ -1154,6 +1258,7 @@ TEST(lexer, integer_before_left_paren)
 	Pipeline pipeline{ source };
 
 	const std::vector<Token>& tokens{ pipeline.Tokens() };
+	CHECK_INVARIANTS(source, tokens, pipeline.GetDiagnostics());
 
 	CHECK_EQ(pipeline.GetDiagnosticCount(), 0);
 	CHECK_EQ(tokens.size(), 3);
@@ -1175,6 +1280,7 @@ TEST(lexer, integer_before_right_paren)
 	Pipeline pipeline{ source };
 
 	const std::vector<Token>& tokens{ pipeline.Tokens() };
+	CHECK_INVARIANTS(source, tokens, pipeline.GetDiagnostics());
 
 	CHECK_EQ(pipeline.GetDiagnosticCount(), 0);
 	CHECK_EQ(tokens.size(), 3);
@@ -1196,6 +1302,7 @@ TEST(lexer, integer_before_semicolon)
 	Pipeline pipeline{ source };
 
 	const std::vector<Token>& tokens{ pipeline.Tokens() };
+	CHECK_INVARIANTS(source, tokens, pipeline.GetDiagnostics());
 
 	CHECK_EQ(pipeline.GetDiagnosticCount(), 0);
 	CHECK_EQ(tokens.size(), 3);
@@ -1217,6 +1324,7 @@ TEST(lexer, integer_before_comma)
 	Pipeline pipeline{ source };
 
 	const std::vector<Token>& tokens{ pipeline.Tokens() };
+	CHECK_INVARIANTS(source, tokens, pipeline.GetDiagnostics());
 
 	CHECK_EQ(pipeline.GetDiagnosticCount(), 0);
 	CHECK_EQ(tokens.size(), 3);
@@ -1238,6 +1346,7 @@ TEST(lexer, negative_integer_is_two_tokens)
 	Pipeline pipeline{ source };
 
 	const std::vector<Token>& tokens{ pipeline.Tokens() };
+	CHECK_INVARIANTS(source, tokens, pipeline.GetDiagnostics());
 
 	CHECK_EQ(pipeline.GetDiagnosticCount(), 0);
 	CHECK_EQ(tokens.size(), 3); // additional token for end of file
@@ -1261,6 +1370,7 @@ TEST(lexer, string_literal_empty)
 	Pipeline pipeline{ source };
 
 	const std::vector<Token>& tokens{ pipeline.Tokens() };
+	CHECK_INVARIANTS(source, tokens, pipeline.GetDiagnostics());
 
 	CHECK_EQ(pipeline.GetDiagnosticCount(), 0);
 	CHECK_EQ(tokens.size(), 2);
@@ -1281,6 +1391,7 @@ TEST(lexer, string_literal_abc)
 	Pipeline pipeline{ source };
 
 	const std::vector<Token>& tokens{ pipeline.Tokens() };
+	CHECK_INVARIANTS(source, tokens, pipeline.GetDiagnostics());
 
 	CHECK_EQ(pipeline.GetDiagnosticCount(), 0);
 	CHECK_EQ(tokens.size(), 2);
@@ -1301,6 +1412,7 @@ TEST(lexer, string_literal_with_space)
 	Pipeline pipeline{ source };
 
 	const std::vector<Token>& tokens{ pipeline.Tokens() };
+	CHECK_INVARIANTS(source, tokens, pipeline.GetDiagnostics());
 
 	CHECK_EQ(pipeline.GetDiagnosticCount(), 0);
 	CHECK_EQ(tokens.size(), 2);
@@ -1321,6 +1433,7 @@ TEST(lexer, string_literal_with_tab)
 	Pipeline pipeline{ source };
 
 	const std::vector<Token>& tokens{ pipeline.Tokens() };
+	CHECK_INVARIANTS(source, tokens, pipeline.GetDiagnostics());
 
 	CHECK_EQ(pipeline.GetDiagnosticCount(), 0);
 	CHECK_EQ(tokens.size(), 2);
@@ -1341,6 +1454,7 @@ TEST(lexer, string_literal_with_non_ascii)
 	Pipeline pipeline{ source };
 
 	const std::vector<Token>& tokens{ pipeline.Tokens() };
+	CHECK_INVARIANTS(source, tokens, pipeline.GetDiagnostics());
 
 	CHECK_EQ(pipeline.GetDiagnosticCount(), 0);
 	CHECK_EQ(tokens.size(), 2);
@@ -1362,6 +1476,7 @@ TEST(lexer, string_literal_with_ten_thousand_chars)
 	Pipeline pipeline{ source };
 
 	const std::vector<Token>& tokens{ pipeline.Tokens() };
+	CHECK_INVARIANTS(source, tokens, pipeline.GetDiagnostics());
 
 	CHECK_EQ(pipeline.GetDiagnosticCount(), 0);
 	CHECK_EQ(tokens.size(), 2);
@@ -1380,6 +1495,7 @@ TEST(lexer, string_literal_with_escaped_n)
 	Pipeline pipeline{ source };
 
 	const std::vector<Token>& tokens{ pipeline.Tokens() };
+	CHECK_INVARIANTS(source, tokens, pipeline.GetDiagnostics());
 
 	CHECK_EQ(pipeline.GetDiagnosticCount(), 0);
 	CHECK_EQ(tokens.size(), 2);
@@ -1400,6 +1516,7 @@ TEST(lexer, string_literal_with_escaped_t)
 	Pipeline pipeline{ source };
 
 	const std::vector<Token>& tokens{ pipeline.Tokens() };
+	CHECK_INVARIANTS(source, tokens, pipeline.GetDiagnostics());
 
 	CHECK_EQ(pipeline.GetDiagnosticCount(), 0);
 	CHECK_EQ(tokens.size(), 2);
@@ -1420,6 +1537,7 @@ TEST(lexer, string_literal_with_escaped_backslash)
 	Pipeline pipeline{ source };
 
 	const std::vector<Token>& tokens{ pipeline.Tokens() };
+	CHECK_INVARIANTS(source, tokens, pipeline.GetDiagnostics());
 
 	CHECK_EQ(pipeline.GetDiagnosticCount(), 0);
 	CHECK_EQ(tokens.size(), 2);
@@ -1440,6 +1558,7 @@ TEST(lexer, string_literal_with_escaped_quote)
 	Pipeline pipeline{ source };
 
 	const std::vector<Token>& tokens{ pipeline.Tokens() };
+	CHECK_INVARIANTS(source, tokens, pipeline.GetDiagnostics());
 
 	CHECK_EQ(pipeline.GetDiagnosticCount(), 0);
 	CHECK_EQ(tokens.size(), 2);
@@ -1460,6 +1579,7 @@ TEST(lexer, string_literal_with_escaped_q)
 	Pipeline pipeline{ source };
 
 	const std::vector<Token>& tokens{ pipeline.Tokens() };
+	CHECK_INVARIANTS(source, tokens, pipeline.GetDiagnostics());
 
 	CHECK_EQ(pipeline.GetDiagnosticCount(), 0);
 	CHECK_EQ(tokens.size(), 2);
@@ -1480,6 +1600,7 @@ TEST(lexer, string_literal_escaped_backslash_ends_at_second_quote)
 	Pipeline pipeline{ source };
 
 	const std::vector<Token>& tokens{ pipeline.Tokens() };
+	CHECK_INVARIANTS(source, tokens, pipeline.GetDiagnostics());
 
 	CHECK_EQ(pipeline.GetDiagnosticCount(), 0);
 	CHECK_EQ(tokens.size(), 2);
@@ -1500,6 +1621,7 @@ TEST(lexer, string_literal_with_backslash_and_quote_ends_at_third_quote)
 	Pipeline pipeline{ source };
 
 	const std::vector<Token>& tokens{ pipeline.Tokens() };
+	CHECK_INVARIANTS(source, tokens, pipeline.GetDiagnostics());
 
 	CHECK_EQ(pipeline.GetDiagnosticCount(), 0);
 	CHECK_EQ(tokens.size(), 2);
@@ -1519,7 +1641,8 @@ TEST(lexer, lone_quote_at_end_of_file)
 
 	Pipeline pipeline{ source };
 
-	pipeline.Tokens();
+	const std::vector<Token>& tokens{ pipeline.Tokens() };
+	CHECK_INVARIANTS(source, tokens, pipeline.GetDiagnostics());
 
 	CHECK_EQ(pipeline.GetDiagnosticCount(), 1);
 
@@ -1537,7 +1660,8 @@ TEST(lexer, quote_abc_at_end_of_file)
 
 	Pipeline pipeline{ source };
 
-	pipeline.Tokens();
+	const std::vector<Token>& tokens{ pipeline.Tokens() };
+	CHECK_INVARIANTS(source, tokens, pipeline.GetDiagnostics());
 
 	CHECK_EQ(pipeline.GetDiagnosticCount(), 1);
 
@@ -1557,7 +1681,8 @@ TEST(lexer, string_literal_unterminated_followed_by_line_of_code)
 
 	Pipeline pipeline{ source };
 
-	std::string dump{ pipeline.GetTokenDump().text };
+	const std::vector<Token>& tokens{ pipeline.Tokens() };
+	CHECK_INVARIANTS(source, tokens, pipeline.GetDiagnostics());
 
 	CHECK_EQ(pipeline.GetDiagnosticCount(), 1);
 
@@ -1569,6 +1694,7 @@ TEST(lexer, string_literal_unterminated_followed_by_line_of_code)
 
 	std::string expectDump{ ReadFileString(GOLDEN_PATH / "string_literal_unterminated_followed_by_line_of_code.tokens", existed) };
 	assert(existed);
+	std::string dump{ pipeline.GetTokenDump().text };
 
 	CHECK_TEXT_EQ(expectDump, dump);
 }
@@ -1579,7 +1705,8 @@ TEST(lexer, string_literal_abc_backslash_at_end_of_file)
 
 	Pipeline pipeline{ source };
 
-	std::string dump{ pipeline.GetTokenDump().text };
+	const std::vector<Token>& tokens{ pipeline.Tokens() };
+	CHECK_INVARIANTS(source, tokens, pipeline.GetDiagnostics());
 
 	CHECK_EQ(pipeline.GetDiagnosticCount(), 1);
 
@@ -1592,6 +1719,7 @@ TEST(lexer, string_literal_abc_backslash_at_end_of_file)
 
 	std::string expectDump{ ReadFileString(GOLDEN_PATH / "string_literal_abc_backslash_at_end_of_file.tokens", existed) };
 	assert(existed);
+	std::string dump{ pipeline.GetTokenDump().text };
 
 	CHECK_TEXT_EQ(expectDump, dump);
 }
@@ -1602,7 +1730,8 @@ TEST(lexer, string_literal_abc_backslash_newline)
 
 	Pipeline pipeline{ source };
 
-	std::string dump{ pipeline.GetTokenDump().text };
+	const std::vector<Token>& tokens{ pipeline.Tokens() };
+	CHECK_INVARIANTS(source, tokens, pipeline.GetDiagnostics());
 
 	CHECK_EQ(pipeline.GetDiagnosticCount(), 1);
 
@@ -1615,6 +1744,7 @@ TEST(lexer, string_literal_abc_backslash_newline)
 
 	std::string expectDump{ ReadFileString(GOLDEN_PATH / "string_literal_abc_backslash_newline.tokens", existed) };
 	assert(existed);
+	std::string dump{ pipeline.GetTokenDump().text };
 	
 	CHECK_TEXT_EQ(expectDump, dump);
 }
@@ -1625,7 +1755,8 @@ TEST(lexer, string_literal_unterminated_crlf)
 
 	Pipeline pipeline{ source };
 
-	std::string dump{ pipeline.GetTokenDump().text };
+	const std::vector<Token>& tokens{ pipeline.Tokens() };
+	CHECK_INVARIANTS(source, tokens, pipeline.GetDiagnostics());
 
 	CHECK_EQ(pipeline.GetDiagnosticCount(), 1);
 
@@ -1638,6 +1769,7 @@ TEST(lexer, string_literal_unterminated_crlf)
 
 	std::string expectDump{ ReadFileString(GOLDEN_PATH / "string_literal_unterminated_crlf.tokens", existed) };
 	assert(existed);
+	std::string dump{ pipeline.GetTokenDump().text };
 
 	CHECK_TEXT_EQ(expectDump, dump);
 }
@@ -1650,6 +1782,7 @@ TEST(lexer, double_slash_inside_string_is_not_comment)
 	Pipeline pipeline{ source };
 
 	const std::vector<Token>& tokens{ pipeline.Tokens() };
+	CHECK_INVARIANTS(source, tokens, pipeline.GetDiagnostics());
 
 	CHECK_EQ(pipeline.GetDiagnosticCount(), 0);
 	CHECK_EQ(tokens.size(), 2);
@@ -1668,6 +1801,7 @@ TEST(lexer, two_string_literal_tokens)
 	Pipeline pipeline{ source };
 
 	const std::vector<Token>& tokens{ pipeline.Tokens() };
+	CHECK_INVARIANTS(source, tokens, pipeline.GetDiagnostics());
 
 	CHECK_EQ(pipeline.GetDiagnosticCount(), 0);
 	CHECK_EQ(tokens.size(), 3);
@@ -1689,6 +1823,7 @@ TEST(lexer, string_literal_with_null_byte)
 	Pipeline pipeline{ source };
 
 	const std::vector<Token>& tokens{ pipeline.Tokens() };
+	CHECK_INVARIANTS(source, tokens, pipeline.GetDiagnostics());
 
 	CHECK_EQ(pipeline.GetDiagnosticCount(), 0);
 	CHECK_EQ(tokens.size(), 2);
@@ -1709,6 +1844,7 @@ TEST(lexer, string_literal_plus_string_literal)
 	Pipeline pipeline{ source };
 
 	const std::vector<Token>& tokens{ pipeline.Tokens() };
+	CHECK_INVARIANTS(source, tokens, pipeline.GetDiagnostics());
 
 	CHECK_EQ(pipeline.GetDiagnosticCount(), 0);
 	CHECK_EQ(tokens.size(), 4);
@@ -1730,13 +1866,15 @@ TEST(lexer, f_call_with_two_string_literals)
 
 	Pipeline pipeline{ source };
 
-	std::string dump{ pipeline.GetTokenDump().text };
+	const std::vector<Token>& tokens{ pipeline.Tokens() };
+	CHECK_INVARIANTS(source, tokens, pipeline.GetDiagnostics());
 
 	CHECK_EQ(pipeline.GetDiagnosticCount(), 0);
 
 	bool existed;
 	std::string expect{ ReadFileString(GOLDEN_PATH / "f_call_with_two_string_literals.tokens", existed) };
 	assert(existed);
+	std::string dump{ pipeline.GetTokenDump().text };
 
 	CHECK_TEXT_EQ(expect, dump);
 }
@@ -1750,6 +1888,7 @@ TEST(lexer, semicolon_token)
 	Pipeline pipeline{ source };
 
 	const std::vector<Token>& tokens{ pipeline.Tokens() };
+	CHECK_INVARIANTS(source, tokens, pipeline.GetDiagnostics());
 
 	CHECK_EQ(pipeline.GetDiagnosticCount(), 0);
 	CHECK_EQ(tokens.size(), 2);
@@ -1768,6 +1907,7 @@ TEST(lexer, left_paren_token)
 	Pipeline pipeline{ source };
 
 	const std::vector<Token>& tokens{ pipeline.Tokens() };
+	CHECK_INVARIANTS(source, tokens, pipeline.GetDiagnostics());
 
 	CHECK_EQ(pipeline.GetDiagnosticCount(), 0);
 	CHECK_EQ(tokens.size(), 2);
@@ -1786,6 +1926,7 @@ TEST(lexer, right_paren_token)
 	Pipeline pipeline{ source };
 
 	const std::vector<Token>& tokens{ pipeline.Tokens() };
+	CHECK_INVARIANTS(source, tokens, pipeline.GetDiagnostics());
 
 	CHECK_EQ(pipeline.GetDiagnosticCount(), 0);
 	CHECK_EQ(tokens.size(), 2);
@@ -1804,6 +1945,7 @@ TEST(lexer, left_brace_token)
 	Pipeline pipeline{ source };
 
 	const std::vector<Token>& tokens{ pipeline.Tokens() };
+	CHECK_INVARIANTS(source, tokens, pipeline.GetDiagnostics());
 
 	CHECK_EQ(pipeline.GetDiagnosticCount(), 0);
 	CHECK_EQ(tokens.size(), 2);
@@ -1822,6 +1964,7 @@ TEST(lexer, right_brace_token)
 	Pipeline pipeline{ source };
 
 	const std::vector<Token>& tokens{ pipeline.Tokens() };
+	CHECK_INVARIANTS(source, tokens, pipeline.GetDiagnostics());
 
 	CHECK_EQ(pipeline.GetDiagnosticCount(), 0);
 	CHECK_EQ(tokens.size(), 2);
@@ -1840,6 +1983,7 @@ TEST(lexer, comma_token)
 	Pipeline pipeline{ source };
 
 	const std::vector<Token>& tokens{ pipeline.Tokens() };
+	CHECK_INVARIANTS(source, tokens, pipeline.GetDiagnostics());
 
 	CHECK_EQ(pipeline.GetDiagnosticCount(), 0);
 	CHECK_EQ(tokens.size(), 2);
@@ -1858,6 +2002,7 @@ TEST(lexer, assign_token)
 	Pipeline pipeline{ source };
 
 	const std::vector<Token>& tokens{ pipeline.Tokens() };
+	CHECK_INVARIANTS(source, tokens, pipeline.GetDiagnostics());
 
 	CHECK_EQ(pipeline.GetDiagnosticCount(), 0);
 	CHECK_EQ(tokens.size(), 2);
@@ -1876,6 +2021,7 @@ TEST(lexer, plus_token)
 	Pipeline pipeline{ source };
 
 	const std::vector<Token>& tokens{ pipeline.Tokens() };
+	CHECK_INVARIANTS(source, tokens, pipeline.GetDiagnostics());
 
 	CHECK_EQ(pipeline.GetDiagnosticCount(), 0);
 	CHECK_EQ(tokens.size(), 2);
@@ -1894,6 +2040,7 @@ TEST(lexer, minus_token)
 	Pipeline pipeline{ source };
 
 	const std::vector<Token>& tokens{ pipeline.Tokens() };
+	CHECK_INVARIANTS(source, tokens, pipeline.GetDiagnostics());
 
 	CHECK_EQ(pipeline.GetDiagnosticCount(), 0);
 	CHECK_EQ(tokens.size(), 2);
@@ -1912,6 +2059,7 @@ TEST(lexer, star_token)
 	Pipeline pipeline{ source };
 
 	const std::vector<Token>& tokens{ pipeline.Tokens() };
+	CHECK_INVARIANTS(source, tokens, pipeline.GetDiagnostics());
 
 	CHECK_EQ(pipeline.GetDiagnosticCount(), 0);
 	CHECK_EQ(tokens.size(), 2);
@@ -1930,6 +2078,7 @@ TEST(lexer, slash_token)
 	Pipeline pipeline{ source };
 
 	const std::vector<Token>& tokens{ pipeline.Tokens() };
+	CHECK_INVARIANTS(source, tokens, pipeline.GetDiagnostics());
 
 	CHECK_EQ(pipeline.GetDiagnosticCount(), 0);
 	CHECK_EQ(tokens.size(), 2);
@@ -1948,6 +2097,7 @@ TEST(lexer, double_assign_tokens)
 	Pipeline pipeline{ source };
 
 	const std::vector<Token>& tokens{ pipeline.Tokens() };
+	CHECK_INVARIANTS(source, tokens, pipeline.GetDiagnostics());
 
 	CHECK_EQ(pipeline.GetDiagnosticCount(), 0);
 	CHECK_EQ(tokens.size(), 3);
@@ -1967,6 +2117,7 @@ TEST(lexer, plus_assign_tokens)
 	Pipeline pipeline{ source };
 
 	const std::vector<Token>& tokens{ pipeline.Tokens() };
+	CHECK_INVARIANTS(source, tokens, pipeline.GetDiagnostics());
 
 	CHECK_EQ(pipeline.GetDiagnosticCount(), 0);
 	CHECK_EQ(tokens.size(), 3);
@@ -1986,6 +2137,7 @@ TEST(lexer, minus_pointer_tokens)
 	Pipeline pipeline{ source };
 
 	const std::vector<Token>& tokens{ pipeline.Tokens() };
+	CHECK_INVARIANTS(source, tokens, pipeline.GetDiagnostics());
 
 	CHECK_EQ(pipeline.GetDiagnosticCount(), 1);
 	CHECK_EQ(tokens.size(), 3);
@@ -2012,6 +2164,7 @@ TEST(lexer, slash_star_tokens)
 	Pipeline pipeline{ source };
 
 	const std::vector<Token>& tokens{ pipeline.Tokens() };
+	CHECK_INVARIANTS(source, tokens, pipeline.GetDiagnostics());
 
 	CHECK_EQ(pipeline.GetDiagnosticCount(), 0);
 	CHECK_EQ(tokens.size(), 3);
@@ -2031,6 +2184,7 @@ TEST(lexer, a_slash_b_three_tokens)
 	Pipeline pipeline{ source };
 
 	const std::vector<Token>& tokens{ pipeline.Tokens() };
+	CHECK_INVARIANTS(source, tokens, pipeline.GetDiagnostics());
 
 	CHECK_EQ(pipeline.GetDiagnosticCount(), 0);
 	CHECK_EQ(tokens.size(), 4); // additional token for end of file
@@ -2050,13 +2204,15 @@ TEST(lexer, a_plus_b_minus_c)
 
 	Pipeline pipeline{ source };
 
-	std::string dump{ pipeline.GetTokenDump().text };
+	const std::vector<Token>& tokens{ pipeline.Tokens() };
+	CHECK_INVARIANTS(source, tokens, pipeline.GetDiagnostics());
 
 	CHECK_EQ(pipeline.GetDiagnosticCount(), 0);
 
 	bool existed;
 	std::string expect{ ReadFileString(GOLDEN_PATH / "a_plus_b_minus_c.tokens", existed) };
 	assert(existed);
+	std::string dump{ pipeline.GetTokenDump().text };
 
 	CHECK_TEXT_EQ(expect, dump);
 }
@@ -2067,13 +2223,15 @@ TEST(lexer, f_a_comma_b)
 
 	Pipeline pipeline{ source };
 
-	std::string dump{ pipeline.GetTokenDump().text };
+	const std::vector<Token>& tokens{ pipeline.Tokens() };
+	CHECK_INVARIANTS(source, tokens, pipeline.GetDiagnostics());
 
 	CHECK_EQ(pipeline.GetDiagnosticCount(), 0);
 
 	bool existed;
 	std::string expect{ ReadFileString(GOLDEN_PATH / "f_a_comma_b.tokens", existed) };
 	assert(existed);
+	std::string dump{ pipeline.GetTokenDump().text };
 
 	CHECK_TEXT_EQ(expect, dump);
 }
@@ -2085,6 +2243,7 @@ TEST(lexer, semicolon_in_braces)
 	Pipeline pipeline{ source };
 
 	const std::vector<Token>& tokens{ pipeline.Tokens() };
+	CHECK_INVARIANTS(source, tokens, pipeline.GetDiagnostics());
 
 	CHECK_EQ(pipeline.GetDiagnosticCount(), 0);
 	CHECK_EQ(tokens.size(), 4);
@@ -2106,7 +2265,8 @@ TEST(lexer, unknown_char_at)
 
 	Pipeline pipeline{ source };
 
-	pipeline.Tokens();
+	const std::vector<Token>& tokens{ pipeline.Tokens() };
+	CHECK_INVARIANTS(source, tokens, pipeline.GetDiagnostics());
 
 	CHECK_EQ(pipeline.GetDiagnosticCount(), 1);
 
@@ -2124,7 +2284,8 @@ TEST(lexer, unknown_char_hashtag)
 
 	Pipeline pipeline{ source };
 
-	pipeline.Tokens();
+	const std::vector<Token>& tokens{ pipeline.Tokens() };
+	CHECK_INVARIANTS(source, tokens, pipeline.GetDiagnostics());
 
 	CHECK_EQ(pipeline.GetDiagnosticCount(), 1);
 
@@ -2142,7 +2303,8 @@ TEST(lexer, unknown_char_dollar)
 
 	Pipeline pipeline{ source };
 
-	pipeline.Tokens();
+	const std::vector<Token>& tokens{ pipeline.Tokens() };
+	CHECK_INVARIANTS(source, tokens, pipeline.GetDiagnostics());
 
 	CHECK_EQ(pipeline.GetDiagnosticCount(), 1);
 
@@ -2160,7 +2322,8 @@ TEST(lexer, unknown_char_tilde)
 
 	Pipeline pipeline{ source };
 
-	pipeline.Tokens();
+	const std::vector<Token>& tokens{ pipeline.Tokens() };
+	CHECK_INVARIANTS(source, tokens, pipeline.GetDiagnostics());
 
 	CHECK_EQ(pipeline.GetDiagnosticCount(), 1);
 
@@ -2178,7 +2341,8 @@ TEST(lexer, unknown_char_caret)
 
 	Pipeline pipeline{ source };
 
-	pipeline.Tokens();
+	const std::vector<Token>& tokens{ pipeline.Tokens() };
+	CHECK_INVARIANTS(source, tokens, pipeline.GetDiagnostics());
 
 	CHECK_EQ(pipeline.GetDiagnosticCount(), 1);
 
@@ -2196,7 +2360,8 @@ TEST(lexer, unknown_char_ampersand)
 
 	Pipeline pipeline{ source };
 
-	pipeline.Tokens();
+	const std::vector<Token>& tokens{ pipeline.Tokens() };
+	CHECK_INVARIANTS(source, tokens, pipeline.GetDiagnostics());
 
 	CHECK_EQ(pipeline.GetDiagnosticCount(), 1);
 
@@ -2214,7 +2379,8 @@ TEST(lexer, unknown_char_pipe)
 
 	Pipeline pipeline{ source };
 
-	pipeline.Tokens();
+	const std::vector<Token>& tokens{ pipeline.Tokens() };
+	CHECK_INVARIANTS(source, tokens, pipeline.GetDiagnostics());
 
 	CHECK_EQ(pipeline.GetDiagnosticCount(), 1);
 
@@ -2232,7 +2398,8 @@ TEST(lexer, unknown_char_exclamation)
 
 	Pipeline pipeline{ source };
 
-	pipeline.Tokens();
+	const std::vector<Token>& tokens{ pipeline.Tokens() };
+	CHECK_INVARIANTS(source, tokens, pipeline.GetDiagnostics());
 
 	CHECK_EQ(pipeline.GetDiagnosticCount(), 1);
 
@@ -2250,7 +2417,8 @@ TEST(lexer, unknown_char_question)
 
 	Pipeline pipeline{ source };
 
-	pipeline.Tokens();
+	const std::vector<Token>& tokens{ pipeline.Tokens() };
+	CHECK_INVARIANTS(source, tokens, pipeline.GetDiagnostics());
 
 	CHECK_EQ(pipeline.GetDiagnosticCount(), 1);
 
@@ -2268,7 +2436,8 @@ TEST(lexer, unknown_char_colon)
 
 	Pipeline pipeline{ source };
 
-	pipeline.Tokens();
+	const std::vector<Token>& tokens{ pipeline.Tokens() };
+	CHECK_INVARIANTS(source, tokens, pipeline.GetDiagnostics());
 
 	CHECK_EQ(pipeline.GetDiagnosticCount(), 1);
 
@@ -2286,7 +2455,8 @@ TEST(lexer, unknown_char_period)
 
 	Pipeline pipeline{ source };
 
-	pipeline.Tokens();
+	const std::vector<Token>& tokens{ pipeline.Tokens() };
+	CHECK_INVARIANTS(source, tokens, pipeline.GetDiagnostics());
 
 	CHECK_EQ(pipeline.GetDiagnosticCount(), 1);
 
@@ -2304,7 +2474,8 @@ TEST(lexer, unknown_char_left_bracket)
 
 	Pipeline pipeline{ source };
 
-	pipeline.Tokens();
+	const std::vector<Token>& tokens{ pipeline.Tokens() };
+	CHECK_INVARIANTS(source, tokens, pipeline.GetDiagnostics());
 
 	CHECK_EQ(pipeline.GetDiagnosticCount(), 1);
 
@@ -2322,7 +2493,8 @@ TEST(lexer, unknown_char_right_bracket)
 
 	Pipeline pipeline{ source };
 
-	pipeline.Tokens();
+	const std::vector<Token>& tokens{ pipeline.Tokens() };
+	CHECK_INVARIANTS(source, tokens, pipeline.GetDiagnostics());
 
 	CHECK_EQ(pipeline.GetDiagnosticCount(), 1);
 
@@ -2340,7 +2512,8 @@ TEST(lexer, unknown_char_left_chevron)
 
 	Pipeline pipeline{ source };
 
-	pipeline.Tokens();
+	const std::vector<Token>& tokens{ pipeline.Tokens() };
+	CHECK_INVARIANTS(source, tokens, pipeline.GetDiagnostics());
 
 	CHECK_EQ(pipeline.GetDiagnosticCount(), 1);
 
@@ -2358,7 +2531,8 @@ TEST(lexer, unknown_char_right_chevron)
 
 	Pipeline pipeline{ source };
 
-	pipeline.Tokens();
+	const std::vector<Token>& tokens{ pipeline.Tokens() };
+	CHECK_INVARIANTS(source, tokens, pipeline.GetDiagnostics());
 
 	CHECK_EQ(pipeline.GetDiagnosticCount(), 1);
 
@@ -2376,7 +2550,8 @@ TEST(lexer, unknown_char_apostrophe)
 
 	Pipeline pipeline{ source };
 
-	pipeline.Tokens();
+	const std::vector<Token>& tokens{ pipeline.Tokens() };
+	CHECK_INVARIANTS(source, tokens, pipeline.GetDiagnostics());
 
 	CHECK_EQ(pipeline.GetDiagnosticCount(), 1);
 
@@ -2394,7 +2569,8 @@ TEST(lexer, unknown_char_backslash)
 
 	Pipeline pipeline{ source };
 
-	pipeline.Tokens();
+	const std::vector<Token>& tokens{ pipeline.Tokens() };
+	CHECK_INVARIANTS(source, tokens, pipeline.GetDiagnostics());
 
 	CHECK_EQ(pipeline.GetDiagnosticCount(), 1);
 
@@ -2412,7 +2588,8 @@ TEST(lexer, unknown_char_backtick)
 
 	Pipeline pipeline{ source };
 
-	pipeline.Tokens();
+	const std::vector<Token>& tokens{ pipeline.Tokens() };
+	CHECK_INVARIANTS(source, tokens, pipeline.GetDiagnostics());
 
 	CHECK_EQ(pipeline.GetDiagnosticCount(), 1);
 
@@ -2430,7 +2607,8 @@ TEST(lexer, unknown_two_byte_char_is_one_error)
 
 	Pipeline pipeline{ source };
 
-	pipeline.Tokens();
+	const std::vector<Token>& tokens{ pipeline.Tokens() };
+	CHECK_INVARIANTS(source, tokens, pipeline.GetDiagnostics());
 
 	CHECK_EQ(pipeline.GetDiagnosticCount(), 1);
 
@@ -2448,7 +2626,8 @@ TEST(lexer, unknown_three_byte_char_is_one_error)
 
 	Pipeline pipeline{ source };
 
-	pipeline.Tokens();
+	const std::vector<Token>& tokens{ pipeline.Tokens() };
+	CHECK_INVARIANTS(source, tokens, pipeline.GetDiagnostics());
 
 	CHECK_EQ(pipeline.GetDiagnosticCount(), 1);
 
@@ -2466,7 +2645,8 @@ TEST(lexer, lone_continuation_byte)
 
 	Pipeline pipeline{ source };
 
-	pipeline.Tokens();
+	const std::vector<Token>& tokens{ pipeline.Tokens() };
+	CHECK_INVARIANTS(source, tokens, pipeline.GetDiagnostics());
 
 	CHECK_EQ(pipeline.GetDiagnosticCount(), 1);
 
@@ -2482,7 +2662,8 @@ TEST(lexer, truncated_lead_byte)
 
 	Pipeline pipeline{ source };
 
-	pipeline.Tokens();
+	const std::vector<Token>& tokens{ pipeline.Tokens() };
+	CHECK_INVARIANTS(source, tokens, pipeline.GetDiagnostics());
 
 	CHECK_EQ(pipeline.GetDiagnosticCount(), 1);
 
@@ -2498,7 +2679,8 @@ TEST(lexer, max_byte)
 
 	Pipeline pipeline{ source };
 
-	pipeline.Tokens();
+	const std::vector<Token>& tokens{ pipeline.Tokens() };
+	CHECK_INVARIANTS(source, tokens, pipeline.GetDiagnostics());
 
 	CHECK_EQ(pipeline.GetDiagnosticCount(), 1);
 
@@ -2514,7 +2696,8 @@ TEST(lexer, null_byte)
 
 	Pipeline pipeline{ source };
 
-	pipeline.Tokens();
+	const std::vector<Token>& tokens{ pipeline.Tokens() };
+	CHECK_INVARIANTS(source, tokens, pipeline.GetDiagnostics());
 
 	CHECK_EQ(pipeline.GetDiagnosticCount(), 1);
 
@@ -2530,7 +2713,8 @@ TEST(lexer, consecutive_unknowns_give_one_error_each)
 
 	Pipeline pipeline{ source };
 
-	pipeline.Tokens();
+	const std::vector<Token>& tokens{ pipeline.Tokens() };
+	CHECK_INVARIANTS(source, tokens, pipeline.GetDiagnostics());
 
 	CHECK_EQ(pipeline.GetDiagnosticCount(), 3);
 
@@ -2549,6 +2733,7 @@ TEST(lexer, token_lexes_correctly_after_error)
 	Pipeline pipeline{ source };
 
 	const std::vector<Token>& tokens{ pipeline.Tokens() };
+	CHECK_INVARIANTS(source, tokens, pipeline.GetDiagnostics());
 
 	CHECK_EQ(pipeline.GetDiagnosticCount(), 1);
 	CHECK_EQ(tokens.size(), 3);
@@ -2576,6 +2761,7 @@ TEST(lexer, unknown_char_between_valid_tokens)
 	Pipeline pipeline{ source };
 
 	const std::vector<Token>& tokens{ pipeline.Tokens() };
+	CHECK_INVARIANTS(source, tokens, pipeline.GetDiagnostics());
 
 	CHECK_EQ(pipeline.GetDiagnosticCount(), 1);
 	CHECK_EQ(tokens.size(), 4);
@@ -2607,12 +2793,14 @@ TEST(lexer, line_and_column_for_several_lines)
 
 	Pipeline pipeline{ source };
 
-	std::string dump{ pipeline.GetTokenDump().text };
+	const std::vector<Token>& tokens{ pipeline.Tokens() };
+	CHECK_INVARIANTS(source, tokens, pipeline.GetDiagnostics());
 
 	CHECK_EQ(pipeline.GetDiagnosticCount(), 0);
 
 	std::string expect{ ReadFileString(GOLDEN_PATH / "line_and_column_for_several_lines.tokens", existed) };
 	assert(existed);
+	std::string dump{ pipeline.GetTokenDump().text };
 
 	CHECK_TEXT_EQ(expect, dump);
 }
@@ -2623,11 +2811,13 @@ TEST(lexer, line_and_column_after_tab)
 
 	Pipeline pipeline{ source };
 
-	std::string dump{ pipeline.GetTokenDump().text };
+	const std::vector<Token>& tokens{ pipeline.Tokens() };
+	CHECK_INVARIANTS(source, tokens, pipeline.GetDiagnostics());
 
 	CHECK_EQ(pipeline.GetDiagnosticCount(), 0);
 
 	std::string expect{ "1:1 Identifier \"x\"\n2:1 Identifier \"int\"\n2:5 Identifier \"y\"\n2:6 Eof \"\"\n" };
+	std::string dump{ pipeline.GetTokenDump().text };
 
 	CHECK_TEXT_EQ(expect, dump);
 }
@@ -2638,11 +2828,13 @@ TEST(lexer, line_and_column_after_multi_byte_char)
 
 	Pipeline pipeline{ source };
 
-	std::string dump{ pipeline.GetTokenDump().text };
+	const std::vector<Token>& tokens{ pipeline.Tokens() };
+	CHECK_INVARIANTS(source, tokens, pipeline.GetDiagnostics());
 
 	CHECK_EQ(pipeline.GetDiagnosticCount(), 1);
 
 	std::string expect{ "1:1 Identifier \"x\"\n2:1 Error \"\\xc3\\xa9\"\n2:4 Identifier \"y\"\n2:5 Eof \"\"\n" };
+	std::string dump{ pipeline.GetTokenDump().text };
 
 	CHECK_TEXT_EQ(expect, dump);
 }
@@ -2653,13 +2845,15 @@ TEST(lexer, crlf_positions)
 
 	Pipeline pipeline{ source };
 
-	std::string dump{ pipeline.GetTokenDump().text };
+	const std::vector<Token>& tokens{ pipeline.Tokens() };
+	CHECK_INVARIANTS(source, tokens, pipeline.GetDiagnostics());
 
 	CHECK_EQ(pipeline.GetDiagnosticCount(), 0);
 
 	bool existed;
 	std::string expect{ ReadFileString(GOLDEN_PATH / "crlf_positions.tokens", existed) };
 	assert(existed);
+	std::string dump{ pipeline.GetTokenDump().text };
 
 	CHECK_TEXT_EQ(expect, dump);
 }
@@ -2670,13 +2864,15 @@ TEST(lexer, bom_positions)
 
 	Pipeline pipeline{ source };
 
-	std::string dump{ pipeline.GetTokenDump().text };
+	const std::vector<Token>& tokens{ pipeline.Tokens() };
+	CHECK_INVARIANTS(source, tokens, pipeline.GetDiagnostics());
 
 	CHECK_EQ(pipeline.GetDiagnosticCount(), 0);
 
 	bool existed;
 	std::string expect{ ReadFileString(GOLDEN_PATH / "bom_positions.tokens", existed) };
 	assert(existed);
+	std::string dump{ pipeline.GetTokenDump().text };
 
 	CHECK_TEXT_EQ(expect, dump);
 }
@@ -2687,11 +2883,13 @@ TEST(lexer, eof_after_trailing_newline)
 
 	Pipeline pipeline{ source };
 
-	std::string dump{ pipeline.GetTokenDump().text };
+	const std::vector<Token>& tokens{ pipeline.Tokens() };
+	CHECK_INVARIANTS(source, tokens, pipeline.GetDiagnostics());
 
 	CHECK_EQ(pipeline.GetDiagnosticCount(), 0);
 
 	std::string expect{ "1:1 IntLiteral \"5\"\n1:2 Semicolon \";\"\n2:1 Eof \"\"\n" };
+	std::string dump{ pipeline.GetTokenDump().text };
 
 	CHECK_TEXT_EQ(expect, dump);
 }
@@ -2702,11 +2900,13 @@ TEST(lexer, eof_without_trailing_newline)
 
 	Pipeline pipeline{ source };
 
-	std::string dump{ pipeline.GetTokenDump().text };
+	const std::vector<Token>& tokens{ pipeline.Tokens() };
+	CHECK_INVARIANTS(source, tokens, pipeline.GetDiagnostics());
 
 	CHECK_EQ(pipeline.GetDiagnosticCount(), 0);
 
 	std::string expect{ std::format("1:1 IntLiteral \"5\"\n1:2 Semicolon \";\"\n1:{} Eof \"\"\n", source.size() + 1) };
+	std::string dump{ pipeline.GetTokenDump().text };
 
 	CHECK_TEXT_EQ(expect, dump);
 }
@@ -2733,6 +2933,8 @@ TEST(lexer, one_mb_identifier)
 
 	std::chrono::duration<double> time{ std::chrono::steady_clock::now() - start };
 	CHECK(time < maxTime);
+
+	CHECK_INVARIANTS(source, tokens, pipeline.GetDiagnostics());
 
 	std::string expect{ std::format("1:1 Identifier \"{}\"\n1:{} Eof \"\"\n", source, source.size() + 1) };
 
@@ -2765,6 +2967,8 @@ TEST(lexer, one_hundred_thousand_tokens)
 
 	std::chrono::duration<double> time{ std::chrono::steady_clock::now() - start };
 	CHECK(time < maxTime);
+
+	// CHECK_INVARIANTS(source, tokens, pipeline.GetDiagnostics()); // too taxing at this scale (exceeds 40+ seconds)
 
 	std::string expect{};
 	for (std::size_t i{ 0 }; i < tokenCount; ++i)
