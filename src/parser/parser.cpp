@@ -445,6 +445,8 @@ namespace
 		return stmt;
 	}
 
+	AstStmt* ParseBlock(ParserState& state);
+
 	AstStmt* ParseStatement(ParserState& state)
 	{
 		TokenKind type{ Peek(0, state).type };
@@ -459,6 +461,8 @@ namespace
 			return ParseExprStmt(state);
 		case TokenKind::KwReturn:
 			return ParseReturn(state);
+		case TokenKind::LBrace:
+			return ParseBlock(state);
 		default:
 			return ParseExprStmt(state);
 		}
