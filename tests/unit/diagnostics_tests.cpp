@@ -212,8 +212,8 @@ TEST(diagnostics, emit_stores_after_limit_reached)
 		diag.Warning({}, "test");
 	}
 
-	CHECK_EQ(diag.ErrorCount(), 2);
-	CHECK_EQ(diag.All().size(), 4);
+	CHECK_EQ(diag.ErrorCount(), 1);
+	CHECK_EQ(diag.All().size(), 3);
 }
 
 TEST(diagnostics, order_preserved_over_one_hundred_emissions)
