@@ -609,8 +609,7 @@ namespace
 		AstProgram* program{ state.arena.Create<AstProgram>() };
 		program->fileId = state.fileId;
 
-		AstDecl** declList{ state.arena.CopyArray<AstDecl*>(decls) };
-		program->body = { declList, decls.size() };
+		program->body = ToList<AstDecl>(decls, state);
 
 		return program;
 	}
