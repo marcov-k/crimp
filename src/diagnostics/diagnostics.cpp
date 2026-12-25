@@ -89,7 +89,11 @@ void Diagnostics::Emit(Diagnostic d)
 {
 	assert(d.span.begin <= d.span.end);
 
-	if (d.severity == Severity::Error) ++_errors;
+	if (d.severity == Severity::Error)
+	{
+		if (LimitReached()) return;
+		++_errors;
+	}
 	_list.push_back(std::move(d));
 }
 
