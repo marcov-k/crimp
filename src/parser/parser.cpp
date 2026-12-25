@@ -34,6 +34,7 @@ namespace
 		FileId fileId{};
 		std::size_t lastError{ SIZE_MAX };
 		std::size_t exprDepth{ 0 };
+		bool abortStatement{ false };
 	};
 
 	std::size_t PrevEnd(const ParserState& state)
@@ -98,6 +99,7 @@ namespace
 	void Report(ParserState& state, Span span, std::string_view message)
 	{
 		if (state.lastError == state.cursor || At(TokenKind::Error, state)) return;
+		if (state.abortStatement) return;
 
 		state.diag.Error(span, std::string{ message });
 		state.lastError = state.cursor;
@@ -106,6 +108,7 @@ namespace
 	void ReportWithNote(ParserState& state, Span span, std::string_view message, const Note& note)
 	{
 		if (state.lastError == state.cursor || At(TokenKind::Error, state)) return;
+		if (state.abortStatement) return;
 
 		Diagnostic diag{ Severity::Error, span, std::string{ message }, { note } };
 		state.diag.Emit(std::move(diag));
@@ -246,6 +249,8 @@ namespace
 			binary->rhs = rhs;
 
 			lhs = binary;
+
+			if (state.abortStatement) break;
 		}
 
 		return lhs;
@@ -257,6 +262,7 @@ namespace
 		{
 			Span span{ Peek(0, state).span };
 			Report(state, span, "expression nested too deeply");
+			state.abortStatement = true;
 			return ErrorExpr({ state.fileId, span.begin, span.begin }, state);
 		}
 
@@ -283,6 +289,7 @@ namespace
 			while (Accept(TokenKind::Comma, state))
 			{
 				args.push_back(ParseExpression(state));
+				if (state.abortStatement) break;
 			}
 		}
 
@@ -435,7 +442,12 @@ namespace
 
 		AstExpr* expr{ ParseExpression(state) };
 
-		Expect(TokenKind::Semicolon, state, "expected ';' after expression");
+		if (state.abortStatement)
+		{
+			SyncStatement(state);
+			state.abortStatement = false;
+		}
+		else Expect(TokenKind::Semicolon, state, "expected ';' after expression");
 
 		AstStmt* stmt{ MakeStmt(StmtKind::ExprStmt, SpanFrom(start, state), state) };
 		stmt->expr = expr;
