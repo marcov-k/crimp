@@ -1,0 +1,3 @@
+test.crimp:3:13: error: expected expression, found ';'
+ 3 |     return 1 + ;
+   |                ^

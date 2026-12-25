@@ -1,0 +1,9 @@
+test.crimp:3:11: error: expected ';' after initializer, found identifier
+ 3 |     int x = 3
+   |              ^
+test.crimp:4:11: error: expected ';' after initializer, found identifier
+ 4 |     int y = 2
+   |              ^
+test.crimp:5:11: error: expected ';' after initializer, found '}'
+ 5 |     int z = 1
+   |              ^

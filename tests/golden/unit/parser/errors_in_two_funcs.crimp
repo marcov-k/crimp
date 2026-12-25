@@ -1,0 +1,9 @@
+void Func1()
+{
+	int x = 5
+}
+
+void Func2()
+{
+	int x 5;
+}

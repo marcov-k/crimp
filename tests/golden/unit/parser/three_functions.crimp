@@ -1,0 +1,14 @@
+int Func1()
+{
+	return 0;
+}
+
+int Func2()
+{
+	return 0;
+}
+
+int Func3()
+{
+	return 0;
+}

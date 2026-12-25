@@ -1,0 +1,4 @@
+(function void Func ()
+  (block
+    (var int x (int 5))
+    (expr (call Foo))))

@@ -1,0 +1,6 @@
+(function void Func1 ()
+  (block
+    (var int x (int 5))))
+(function void Func2 ()
+  (block
+    (var int x (error))))

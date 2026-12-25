@@ -1,0 +1,3 @@
+(function void Func ()
+  (block
+    (expr (neg (neg (name a))))))

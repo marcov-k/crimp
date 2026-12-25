@@ -1,0 +1,3 @@
+(function void Func ()
+  (block
+    (var int x (string "Hello World!"))))

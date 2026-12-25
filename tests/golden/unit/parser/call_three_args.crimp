@@ -1,0 +1,4 @@
+void Func()
+{
+	Foo("Hello World!", 5, x);
+}

@@ -1,0 +1,4 @@
+void Func()
+{
+	returned x = 1;
+}

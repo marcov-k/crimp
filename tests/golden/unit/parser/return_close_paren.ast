@@ -1,0 +1,5 @@
+(function void Func ()
+  (block
+    (return (error))
+    (expr (error))
+    (expr (error))))

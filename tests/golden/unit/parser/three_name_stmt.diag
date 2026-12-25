@@ -1,0 +1,3 @@
+test.crimp:3:5: error: expected '=' after variable name, found identifier
+ 3 |     x y z;
+   |        ^

@@ -1,0 +1,3 @@
+test.crimp:1:1: error: expected function body, found end of file
+ 1 | void Func()
+   | ^~~~~~~~~~

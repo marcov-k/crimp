@@ -1,0 +1,3 @@
+(function void Func ()
+  (block
+    (expr (call Foo (call Bar)))))

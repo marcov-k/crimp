@@ -1,0 +1,3 @@
+test.crimp:1:9: error: expected parameter type, found end of file
+ 1 | int Func(
+   |         ^

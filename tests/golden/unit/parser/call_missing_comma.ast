@@ -1,0 +1,6 @@
+(function void Func ()
+  (block
+    (expr (call Foo (int 1)))
+    (expr (int 2))
+    (expr (error))
+    (expr (error))))

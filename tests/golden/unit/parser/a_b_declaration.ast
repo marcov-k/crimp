@@ -1,0 +1,3 @@
+(function void Func ()
+  (block
+    (var a b (int 1))))

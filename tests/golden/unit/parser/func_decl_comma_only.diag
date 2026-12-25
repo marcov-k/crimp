@@ -1,0 +1,6 @@
+test.crimp:1:10: error: expected parameter type, found ','
+ 1 | void Func(,) {}
+   |          ^
+test.crimp:1:11: error: expected parameter type, found ')'
+ 1 | void Func(,) {}
+   |           ^

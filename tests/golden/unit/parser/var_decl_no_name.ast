@@ -1,0 +1,5 @@
+(function void Func ()
+  (block
+    (expr (name int))
+    (expr (error))
+    (expr (int 5))))

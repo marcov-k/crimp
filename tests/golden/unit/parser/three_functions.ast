@@ -1,0 +1,9 @@
+(function int Func1 ()
+  (block
+    (return (int 0))))
+(function int Func2 ()
+  (block
+    (return (int 0))))
+(function int Func3 ()
+  (block
+    (return (int 0))))

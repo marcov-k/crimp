@@ -1,0 +1,3 @@
+(function void Func ()
+  (block
+    (expr (call Foo (+ (int 5) (int 10))))))

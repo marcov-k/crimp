@@ -1,0 +1,4 @@
+void Func(int a b)
+{
+	int x = 1;
+}

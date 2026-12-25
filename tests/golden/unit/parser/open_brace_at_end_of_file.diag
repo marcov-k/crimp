@@ -1,0 +1,6 @@
+test.crimp:2:1: error: expected '}' to close block, found end of file
+ 2 | {
+   | ^
+test.crimp:2:1: note: block opened here
+ 2 | {
+   | ^

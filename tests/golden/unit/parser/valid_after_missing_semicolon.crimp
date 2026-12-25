@@ -1,0 +1,5 @@
+void Func()
+{
+	int x = 5
+	Foo();
+}

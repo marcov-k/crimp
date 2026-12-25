@@ -1,0 +1,3 @@
+test.crimp:4:2: error: expected expression, found ')'
+ 4 |     )
+   |        ^

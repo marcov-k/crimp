@@ -1,0 +1,3 @@
+test.crimp:3:7: error: expected '=' after variable name, found integer literal
+ 3 |     int x 5;
+   |          ^

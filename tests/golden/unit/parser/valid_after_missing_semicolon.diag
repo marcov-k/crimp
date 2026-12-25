@@ -1,0 +1,3 @@
+test.crimp:3:11: error: expected ';' after initializer, found identifier
+ 3 |     int x = 5
+   |              ^

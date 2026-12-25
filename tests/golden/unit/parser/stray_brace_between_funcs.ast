@@ -1,0 +1,4 @@
+(function void Func1 ()
+  (block))
+(function void Func2 ()
+  (block))

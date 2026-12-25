@@ -1,0 +1,6 @@
+test.crimp:3:11: error: expected ';' after initializer, found '}'
+ 3 |     int x = 5
+   |              ^
+test.crimp:8:7: error: expected '=' after variable name, found integer literal
+ 8 |     int x 5;
+   |          ^

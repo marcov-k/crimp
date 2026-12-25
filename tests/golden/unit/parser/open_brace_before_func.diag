@@ -1,0 +1,12 @@
+test.crimp:3:1: error: expected expression, found void
+ 3 | void Func2()
+   | ^~~~
+test.crimp:3:12: error: expected ';' after expression, found '{'
+ 3 | void Func2()
+   |            ^
+test.crimp:5:1: error: expected '}' to close block, found end of file
+ 5 | }
+   | ^
+test.crimp:2:1: note: block opened here
+ 2 | {
+   | ^

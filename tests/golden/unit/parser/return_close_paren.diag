@@ -1,0 +1,6 @@
+test.crimp:3:9: error: expected expression, found ')'
+ 3 |     return );
+   |            ^
+test.crimp:3:10: error: expected expression, found ';'
+ 3 |     return );
+   |             ^

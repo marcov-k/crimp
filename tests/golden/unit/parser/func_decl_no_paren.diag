@@ -1,0 +1,3 @@
+test.crimp:1:10: error: expected '(' after function name, found '{'
+ 1 | void Func {}
+   |          ^

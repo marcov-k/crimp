@@ -1,0 +1,3 @@
+test.crimp:1:14: error: expected parameter name, found ')'
+ 1 | void Func(int) {}
+   |              ^

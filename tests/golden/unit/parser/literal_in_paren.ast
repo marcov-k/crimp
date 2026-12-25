@@ -1,0 +1,3 @@
+(function void Func ()
+  (block
+    (expr (int 1))))

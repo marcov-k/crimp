@@ -1,0 +1,4 @@
+int Func()
+{
+	return (5);
+}

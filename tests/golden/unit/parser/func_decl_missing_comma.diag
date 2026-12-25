@@ -1,0 +1,3 @@
+test.crimp:1:16: error: expected ')' after parameters, found identifier
+ 1 | void Func(int a b)
+   |                ^

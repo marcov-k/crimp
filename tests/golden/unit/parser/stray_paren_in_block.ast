@@ -1,0 +1,5 @@
+(function void Func ()
+  (block
+    (var int x (int 1))
+    (expr (error))
+    (var int y (int 2))))
