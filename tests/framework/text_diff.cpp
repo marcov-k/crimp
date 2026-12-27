@@ -1,5 +1,7 @@
 #include "text_diff.h"
 
+#include "escape.h"
+
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
@@ -73,18 +75,18 @@ namespace
 	{
 		if (line >= a.size())
 		{
-			message += std::format("\n\t\tline {}: expected |<missing line>| actual |{}|", line + 1, b[line]);
+			message += std::format("\n\t\tline {}: expected |<missing line>| actual |{}|", line + 1, EscapeStringTests(b[line]));
 			return false;
 		}
 
 		if (line >= b.size())
 		{
-			message += std::format("\n\t\tline {}: expected |{}| actual |<missing line>|", line + 1, a[line]);
+			message += std::format("\n\t\tline {}: expected |{}| actual |<missing line>|", line + 1, EscapeStringTests(a[line]));
 			return false;
 		}
 
-		const std::string& lineA{ a[line] };
-		const std::string& lineB{ b[line] };
+		const std::string& lineA{ EscapeStringTests(a[line]) };
+		const std::string& lineB{ EscapeStringTests(b[line]) };
 		if (lineA != lineB)
 		{
 			message += std::format("\n\t\tline {}: expected |{}| actual |{}|", line + 1, lineA, lineB);
@@ -108,13 +110,13 @@ bool CheckTextsEqual(std::string_view expected, std::string_view actual, std::st
 	std::size_t whitespaceExp{ FindTrailingWhitespace(linesExp) };
 	if (whitespaceExp > 0)
 	{
-		message += std::format("\n\t\ttrailing whitespace in expected at line {}: |{}|", whitespaceExp, linesExp[whitespaceExp - 1]);
+		message += std::format("\n\t\ttrailing whitespace in expected at line {}: |{}|", whitespaceExp, EscapeStringTests(linesExp[whitespaceExp - 1]));
 	}
 
 	std::size_t whitespaceAct{ FindTrailingWhitespace(linesAct) };
 	if (whitespaceAct > 0)
 	{
-		message += std::format("\n\t\ttrailing whitespace in actual at line {}: |{}|", whitespaceAct, linesAct[whitespaceAct - 1]);
+		message += std::format("\n\t\ttrailing whitespace in actual at line {}: |{}|", whitespaceAct, EscapeStringTests(linesAct[whitespaceAct - 1]));
 	}
 
 	if (strippedExp == strippedAct) return message.empty();

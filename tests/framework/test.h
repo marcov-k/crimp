@@ -1,6 +1,7 @@
 #pragma once
 
 #include "context.h"
+#include "escape.h"
 #include "registry.h"
 #include "string_contains.h"
 #include "text_diff.h"
@@ -62,7 +63,7 @@
 		std::string_view crimp_needle_ = (needle); \
 		if (!StringContains(crimp_haystack_, crimp_needle_)) \
 		{ \
-			ReportFailure(__FILE__, __LINE__, std::format("'{}' not found in {}: '{}'", crimp_needle_, #haystack, crimp_haystack_)); \
+			ReportFailure(__FILE__, __LINE__, std::format("{} '{}' not found in {}: '{}'", #needle, EscapeStringTests(crimp_needle_), #haystack, EscapeStringTests(crimp_haystack_))); \
 		} \
 	} while (0)
 
@@ -73,7 +74,7 @@
 		std::string_view crimp_needle_ = (needle); \
 		if (StringContains(crimp_haystack_, crimp_needle_)) \
 		{ \
-			ReportFailure(__FILE__, __LINE__, std::format("'{}' found in {}: '{}'", crimp_needle_, #haystack, crimp_haystack_)); \
+			ReportFailure(__FILE__, __LINE__, std::format("{} '{}' found in {}: '{}'", #needle, EscapeStringTests(crimp_needle_), #haystack, EscapeStringTests(crimp_haystack_))); \
 		} \
 	} while (0)
 
