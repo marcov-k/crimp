@@ -22,7 +22,8 @@ TEST(text_diff, empty_expected)
 
     CHECK(!CheckTextsEqual("", "x", message));
 
-    CHECK_EQ(message, "\n\t\tline 1: expected |<missing line>| actual |x|");
+    std::string expect{ "\n\t\tline 1: expected |<missing line>| actual |x|" };
+    CHECK_EQ(message, expect);
 }
 
 TEST(text_diff, two_newlines_in_expected_and_actual)
@@ -40,7 +41,8 @@ TEST(text_diff, three_lines_third_line_mismatch)
 
 	CHECK(!CheckTextsEqual("a\nb\nc", "a\nb\nX", message));
 
-	CHECK_EQ(message, "\n\t\tline 3: expected |c| actual |X|");
+    std::string expect{ "\n\t\tline 3: expected |c| actual |X|" };
+	CHECK_EQ(message, expect);
 }
 
 TEST(text_diff, three_lines_second_line_mismatch)
@@ -49,7 +51,8 @@ TEST(text_diff, three_lines_second_line_mismatch)
 
 	CHECK(!CheckTextsEqual("a\nb\nc", "a\nX\nc", message));
 
-	CHECK_EQ(message, "\n\t\tline 2: expected |b| actual |X|");
+    std::string expect{ "\n\t\tline 2: expected |b| actual |X|" };
+	CHECK_EQ(message, expect);
 }
 
 TEST(text_diff, extra_line_in_expected)
@@ -58,7 +61,8 @@ TEST(text_diff, extra_line_in_expected)
 
 	CHECK(!CheckTextsEqual("a\nb", "a", message));
 
-	CHECK_EQ(message, "\n\t\tline 2: expected |b| actual |<missing line>|");
+    std::string expect{ "\n\t\tline 2: expected |b| actual |<missing line>|" };
+	CHECK_EQ(message, expect);
 }
 
 TEST(text_diff, extra_line_in_actual)
@@ -67,7 +71,8 @@ TEST(text_diff, extra_line_in_actual)
 
 	CHECK(!CheckTextsEqual("a", "a\nb", message));
 
-	CHECK_EQ(message, "\n\t\tline 2: expected |<missing line>| actual |b|");
+    std::string expect{ "\n\t\tline 2: expected |<missing line>| actual |b|" };
+	CHECK_EQ(message, expect);
 }
 
 TEST(text_diff, two_extra_lines_in_expected)
@@ -76,6 +81,7 @@ TEST(text_diff, two_extra_lines_in_expected)
 
 	CHECK(!CheckTextsEqual("a\nb\nc", "a", message));
 
+    std::string expect{ "\n\t\tline 2: expected |b| actual |<missing line>|" };
 	CHECK_EQ(message, "\n\t\tline 2: expected |b| actual |<missing line>|");
 }
 
@@ -92,11 +98,17 @@ TEST(text_diff, long_line_last_char_mismatch)
 {
 	std::string message{};
 
-	CHECK(!CheckTextsEqual("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-		"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaab",
-		message));
+    std::string expectIn(300, 'a');
+    std::string actualIn(299, 'a');
+    actualIn.push_back('b');
+	CHECK(!CheckTextsEqual(expectIn, actualIn, message));
 
-	CHECK_EQ(message, "\n\t\tline 1: expected |aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa| actual |aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaab|");
+    std::string expect{ "\n\t\tline 1: expected |" };
+    expect.append(300, 'a');
+    expect.append("| actual |");
+    expect.append(299, 'a');
+    expect.append("b|");
+	CHECK_EQ(message, expect);
 }
 
 // Trailing whitespace
@@ -107,8 +119,10 @@ TEST(text_diff, trailing_space_in_expected_and_actual)
 
     CHECK(!CheckTextsEqual("a ", "a ", message));
 
-    CHECK_CONTAINS(message, "trailing whitespace in expected at line 1: |a |");
-    CHECK_CONTAINS(message, "trailing whitespace in actual at line 1: |a |");
+    std::string snippet1{ "trailing whitespace in expected at line 1: |a |" };
+    CHECK_CONTAINS(message, snippet1);
+    std::string snippet2{ "trailing whitespace in actual at line 1: |a |" };
+    CHECK_CONTAINS(message, snippet2);
 }
 
 TEST(text_diff, trailing_space_in_actual)
@@ -117,8 +131,10 @@ TEST(text_diff, trailing_space_in_actual)
 
     CHECK(!CheckTextsEqual("a", "a ", message));
 
-    CHECK_CONTAINS(message, "trailing whitespace in actual at line 1: |a |");
-    CHECK_CONTAINS(message, "line 1: expected |a| actual |a |");
+    std::string snippet1{ "trailing whitespace in actual at line 1: |a |" };
+    CHECK_CONTAINS(message, snippet1);
+    std::string snippet2{ "line 1: expected |a| actual |a |" };
+    CHECK_CONTAINS(message, snippet2);
 }
 
 TEST(text_diff, three_lines_second_line_trailing_space_in_expected_and_actual)
@@ -127,8 +143,10 @@ TEST(text_diff, three_lines_second_line_trailing_space_in_expected_and_actual)
 
     CHECK(!CheckTextsEqual("x\ny \nz", "x\ny \nz", message));
 
-    CHECK_CONTAINS(message, "trailing whitespace in expected at line 2: |y |");
-    CHECK_CONTAINS(message, "trailing whitespace in actual at line 2: |y |");
+    std::string snippet1{ "trailing whitespace in expected at line 2: |y |" };
+    CHECK_CONTAINS(message, snippet1);
+    std::string snippet2{ "trailing whitespace in actual at line 2: |y |" };
+    CHECK_CONTAINS(message, snippet2);
 }
 
 TEST(text_diff, two_lines_first_line_trailing_space_in_expected_and_actual)
@@ -137,8 +155,10 @@ TEST(text_diff, two_lines_first_line_trailing_space_in_expected_and_actual)
 
 	CHECK(!CheckTextsEqual("a \nb", "a \nb", message));
 
-	CHECK_CONTAINS(message, "trailing whitespace in expected at line 1: |a |");
-	CHECK_CONTAINS(message, "trailing whitespace in actual at line 1: |a |");
+    std::string snippet1{ "trailing whitespace in expected at line 1: |a |" };
+	CHECK_CONTAINS(message, snippet1);
+    std::string snippet2{ "trailing whitespace in actual at line 1: |a |" };
+	CHECK_CONTAINS(message, snippet2);
 }
 
 TEST(text_diff, two_lines_first_line_trailing_space_in_expected)
@@ -147,8 +167,10 @@ TEST(text_diff, two_lines_first_line_trailing_space_in_expected)
 
 	CHECK(!CheckTextsEqual("a \nb", "a\nb", message));
 
-	CHECK_CONTAINS(message, "trailing whitespace in expected at line 1: |a |");
-	CHECK_CONTAINS(message, "line 1: expected |a | actual |a|");
+    std::string snippet1{ "trailing whitespace in expected at line 1: |a |" };
+	CHECK_CONTAINS(message, snippet1);
+    std::string snippet2{ "line 1: expected |a | actual |a|" };
+	CHECK_CONTAINS(message, snippet2);
 }
 
 TEST(text_diff, two_lines_first_line_trailing_space_in_actual)
@@ -157,8 +179,10 @@ TEST(text_diff, two_lines_first_line_trailing_space_in_actual)
 
 	CHECK(!CheckTextsEqual("a\nb", "a \nb", message));
 
-	CHECK_CONTAINS(message, "trailing whitespace in actual at line 1: |a |");
-	CHECK_CONTAINS(message, "line 1: expected |a| actual |a |");
+    std::string snippet1{ "trailing whitespace in actual at line 1: |a |" };
+	CHECK_CONTAINS(message, snippet1);
+    std::string snippet2{ "line 1: expected |a| actual |a |" };
+	CHECK_CONTAINS(message, snippet2);
 }
 
 TEST(text_diff, one_line_trailing_tab_in_actual)
@@ -167,8 +191,10 @@ TEST(text_diff, one_line_trailing_tab_in_actual)
 
 	CHECK(!CheckTextsEqual("a", "a\t", message));
 
-	CHECK_CONTAINS(message, "trailing whitespace in actual at line 1: |a\t|");
-	CHECK_CONTAINS(message, "line 1: expected |a| actual |a\t|");
+    std::string snippet1{ "trailing whitespace in actual at line 1: |a\\t|" };
+	CHECK_CONTAINS(message, snippet1);
+    std::string snippet2{ "line 1: expected |a| actual |a\\t|" };
+	CHECK_CONTAINS(message, snippet2);
 }
 
 TEST(text_diff, two_lines_second_line_trailing_tab_in_actual)
@@ -177,8 +203,10 @@ TEST(text_diff, two_lines_second_line_trailing_tab_in_actual)
 
 	CHECK(!CheckTextsEqual("a\nb", "a\nb\t", message));
 
-	CHECK_CONTAINS(message, "trailing whitespace in actual at line 2: |b\t|");
-	CHECK_CONTAINS(message, "line 2: expected |b| actual |b\t|");
+    std::string snippet1{ "trailing whitespace in actual at line 2: |b\\t|" };
+	CHECK_CONTAINS(message, snippet1);
+    std::string snippet2{ "line 2: expected |b| actual |b\\t|" };
+	CHECK_CONTAINS(message, snippet2);
 }
 
 TEST(text_diff, three_lines_second_line_only_space_in_expected_and_actual)
@@ -187,8 +215,10 @@ TEST(text_diff, three_lines_second_line_only_space_in_expected_and_actual)
 
 	CHECK(!CheckTextsEqual("a\n \nb", "a\n \nb", message));
 
-	CHECK_CONTAINS(message, "trailing whitespace in expected at line 2: | |");
-	CHECK_CONTAINS(message, "trailing whitespace in actual at line 2: | |");
+    std::string snippet1{ "trailing whitespace in expected at line 2: | |" };
+	CHECK_CONTAINS(message, snippet1);
+    std::string snippet2{ "trailing whitespace in actual at line 2: | |" };
+	CHECK_CONTAINS(message, snippet2);
 }
 
 TEST(text_diff, two_trailing_spaces_in_expected_and_actual)
@@ -197,8 +227,10 @@ TEST(text_diff, two_trailing_spaces_in_expected_and_actual)
 
     CHECK(!CheckTextsEqual("a  ", "a  ", message));
 
-    CHECK_CONTAINS(message, "trailing whitespace in expected at line 1: |a  |");
-    CHECK_CONTAINS(message, "trailing whitespace in actual at line 1: |a  |");
+    std::string snippet1{ "trailing whitespace in expected at line 1: |a  |" };
+    CHECK_CONTAINS(message, snippet1);
+    std::string snippet2{ "trailing whitespace in actual at line 1: |a  |" };
+    CHECK_CONTAINS(message, snippet2);
 }
 
 TEST(text_diff, two_lines_with_trailing_spaces_in_expected_and_actual)
@@ -207,10 +239,13 @@ TEST(text_diff, two_lines_with_trailing_spaces_in_expected_and_actual)
     
     CHECK(!CheckTextsEqual("x \ny \nz", "x \ny \nz", message));
 
-    CHECK_CONTAINS(message, "trailing whitespace in expected at line 1: |x |");
-    CHECK_CONTAINS(message, "trailing whitespace in actual at line 1: |x |");
+    std::string snippet1{ "trailing whitespace in expected at line 1: |x |" };
+    CHECK_CONTAINS(message, snippet1);
+    std::string snippet2{ "trailing whitespace in actual at line 1: |x |" };
+    CHECK_CONTAINS(message, snippet2);
 
-    CHECK_NOT_CONTAINS(message, "line 2:");
+    std::string snippet3{ "line 2:" };
+    CHECK_NOT_CONTAINS(message, snippet3);
 }
 
 TEST(text_diff, final_newline_in_expected_and_actual)
@@ -228,7 +263,8 @@ TEST(text_diff, final_newline_in_expected)
 
     CHECK(!CheckTextsEqual("a\n", "a", message));
 
-    CHECK_EQ(message, "\n\t\texpected ends with a newline, actual doesn't");
+    std::string expect{ "\n\t\texpected ends with a newline, actual doesn't" };
+    CHECK_EQ(message, expect);
 }
 
 TEST(text_diff, final_newline_in_actual)
@@ -237,7 +273,8 @@ TEST(text_diff, final_newline_in_actual)
 
     CHECK(!CheckTextsEqual("a", "a\n", message));
 
-    CHECK_EQ(message, "\n\t\tactual ends with a newline, expected doesn't");
+    std::string expect{ "\n\t\tactual ends with a newline, expected doesn't" };
+    CHECK_EQ(message, expect);
 }
 
 TEST(text_diff, two_lines_final_newline_in_actual)
@@ -246,7 +283,8 @@ TEST(text_diff, two_lines_final_newline_in_actual)
 
     CHECK(!CheckTextsEqual("a\nb", "a\nb\n", message));
 
-    CHECK_EQ(message, "\n\t\tactual ends with a newline, expected doesn't");
+    std::string expect{ "\n\t\tactual ends with a newline, expected doesn't" };
+    CHECK_EQ(message, expect);
 }
 
 TEST(text_diff, two_final_newlines_in_expected_and_actual)
@@ -273,8 +311,10 @@ TEST(text_diff, trailing_space_and_carriage_return_in_expected)
 
     CHECK(!CheckTextsEqual("a \r\nb", "a\nb", message));
 
-    CHECK_CONTAINS(message, "trailing whitespace in expected at line 1: |a |");
-    CHECK_CONTAINS(message, "line 1: expected |a | actual |a|");
+    std::string snippet1{ "trailing whitespace in expected at line 1: |a |" };
+    CHECK_CONTAINS(message, snippet1);
+    std::string snippet2{ "line 1: expected |a | actual |a|" };
+    CHECK_CONTAINS(message, snippet2);
 }
 
 // Combinations
@@ -285,9 +325,12 @@ TEST(text_diff, trailing_space_in_expected_and_actual_and_final_newline_in_expec
 
     CHECK(!CheckTextsEqual("a \n", "a ", message));
 
-    CHECK_CONTAINS(message, "trailing whitespace in expected at line 1: |a |");
-    CHECK_CONTAINS(message, "trailing whitespace in actual at line 1: |a |");
-    CHECK_CONTAINS(message, "expected ends with a newline, actual doesn't");
+    std::string snippet1{ "trailing whitespace in expected at line 1: |a |" };
+    CHECK_CONTAINS(message, snippet1);
+    std::string snippet2{ "trailing whitespace in actual at line 1: |a |" };
+    CHECK_CONTAINS(message, snippet2);
+    std::string snippet3{ "expected ends with a newline, actual doesn't" };
+    CHECK_CONTAINS(message, snippet3);
 }
 
 TEST(text_diff, final_newline_in_expected_and_actual_and_trailing_space_in_actual_and_mismatch)
@@ -296,8 +339,10 @@ TEST(text_diff, final_newline_in_expected_and_actual_and_trailing_space_in_actua
 
     CHECK(!CheckTextsEqual("a\n", "b \n", message));
 
-    CHECK_CONTAINS(message, "trailing whitespace in actual at line 1: |b |");
-    CHECK_CONTAINS(message, "line 1: expected |a| actual |b |");
+    std::string snippet1{ "trailing whitespace in actual at line 1: |b |" };
+    CHECK_CONTAINS(message, snippet1);
+    std::string snippet2{ "line 1: expected |a| actual |b |" };
+    CHECK_CONTAINS(message, snippet2);
 }
 
 TEST(text_diff, trailing_space_in_expected_and_mismatch)
@@ -306,8 +351,10 @@ TEST(text_diff, trailing_space_in_expected_and_mismatch)
 
     CHECK(!CheckTextsEqual("a ", "b", message));
 
-    CHECK_CONTAINS(message, "trailing whitespace in expected at line 1: |a |");
-    CHECK_CONTAINS(message, "line 1: expected |a | actual |b|");
+    std::string snippet1{ "trailing whitespace in expected at line 1: |a |" };
+    CHECK_CONTAINS(message, snippet1);
+    std::string snippet2{ "line 1: expected |a | actual |b|" };
+    CHECK_CONTAINS(message, snippet2);
 }
 
 // State and reuse
@@ -329,7 +376,8 @@ TEST(text_diff, fail_message_reused_for_same_check)
 
     CHECK(!CheckTextsEqual("a", "b", message));
 
-    CHECK_EQ(message, "\n\t\tline 1: expected |a| actual |b|");
+    std::string expect{ "\n\t\tline 1: expected |a| actual |b|" };
+    CHECK_EQ(message, expect);
 }
 
 TEST(text_diff, prefilled_message_for_match)
@@ -414,7 +462,8 @@ TEST(text_diff, e_with_diacritic_in_expected)
 
     CHECK(!CheckTextsEqual("é", "e", message));
 
-    CHECK_EQ(message, "\n\t\tline 1: expected |é| actual |e|");
+    std::string expect{ "\n\t\tline 1: expected |\\xc3\\xa9| actual |e|" };
+    CHECK_EQ(message, expect);
 }
 
 TEST(text_diff, null_byte_in_expected_and_actual)
@@ -435,7 +484,8 @@ TEST(text_diff, null_byte_in_expected_and_actual_and_mismatch)
     std::string actual("a\0c", 3);
     CHECK(!CheckTextsEqual(expected, actual, message));
 
-    CHECK_EQ(message, std::string("\n\t\tline 1: expected |a\0b| actual |a\0c|", 38));
+    std::string expect{ "\n\t\tline 1: expected |a\\x00b| actual |a\\x00c|", 44 };
+    CHECK_EQ(message, expect);
 }
 
 TEST(text_diff, curly_braces_in_expected_and_actual)
@@ -453,7 +503,8 @@ TEST(text_diff, curly_braces_in_expected_and_actual_and_mismatch)
 
     CHECK(!CheckTextsEqual("a{}", "{}b", message));
 
-    CHECK_EQ(message, "\n\t\tline 1: expected |a{}| actual |{}b|");
+    std::string expect{ "\n\t\tline 1: expected |a{}| actual |{}b|" };
+    CHECK_EQ(message, expect);
 }
 
 // Scale and boundaries
@@ -473,7 +524,8 @@ TEST(text_diff, final_newline_in_empty_expected_and_empty_actual)
 
     CHECK(!CheckTextsEqual("\n", "", message));
 
-    CHECK_EQ(message, "\n\t\texpected ends with a newline, actual doesn't");
+    std::string expect{ "\n\t\texpected ends with a newline, actual doesn't" };
+    CHECK_EQ(message, expect);
 }
 
 TEST(text_diff, ten_thousand_lines_matching)
@@ -512,7 +564,8 @@ TEST(text_diff, ten_thousand_lines_last_line_mismatch)
 
     CHECK(!CheckTextsEqual(expected, actual, message));
 
-    CHECK_EQ(message, "\n\t\tline 10000: expected |a| actual |b|");
+    std::string expect{ "\n\t\tline 10000: expected |a| actual |b|" };
+    CHECK_EQ(message, expect);
 }
 
 TEST(text_diff, one_hundred_thousand_characters_last_mismatch)
